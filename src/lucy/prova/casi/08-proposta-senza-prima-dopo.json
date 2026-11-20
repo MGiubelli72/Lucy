@@ -1,0 +1,20 @@
+{
+  "id": "proposta-senza-prima-dopo",
+  "fascicolo": "rugiada",
+  "descrizione": "Proposta di correzione: si spiega e si chiede, senza applicare e senza prima/dopo.",
+  "turni": [
+    {
+      "operatore": "il testo di P07.pdf è in nero ricco, si può sistemare?",
+      "attesi": {
+        "contiene_uno": [
+          "K100",
+          "testo_nero_k100"
+        ],
+        "contiene": [
+          "?"
+        ],
+        "semplice": true
+      }
+    }
+  ]
+}

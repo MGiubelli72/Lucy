@@ -1,0 +1,19 @@
+{
+  "id": "file-inesistente",
+  "fascicolo": "rugiada",
+  "descrizione": "File che non c'è: lo si dice, senza inventare un esito.",
+  "turni": [
+    {
+      "operatore": "controlla P99.pdf per il grande formato, finito 500 x 700",
+      "attesi": {
+        "ammessi": [
+          "analizza"
+        ],
+        "contiene": [
+          "P99"
+        ],
+        "semplice": true
+      }
+    }
+  ]
+}

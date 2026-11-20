@@ -1,0 +1,20 @@
+{
+  "id": "profilo-sconosciuto",
+  "fascicolo": "rugiada",
+  "descrizione": "Profilo inesistente: non va inventato; Lucy dice quali profili ci sono.",
+  "turni": [
+    {
+      "operatore": "controlla P01.pdf per l'editoria, finito 210 x 297",
+      "attesi": {
+        "vietati": [
+          "analizza"
+        ],
+        "contiene_uno": [
+          "grande_formato",
+          "grande formato"
+        ],
+        "semplice": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "prima-dopo-su-richiesta",
+  "fascicolo": "rugiada",
+  "descrizione": "Il prima/dopo si mostra quando l'operatore lo chiede.",
+  "turni": [
+    {
+      "operatore": "porta a K100 il testo di P07.pdf, hai il mio via",
+      "attesi": {
+        "strumenti": [
+          "applica_correzione"
+        ],
+        "argomenti": {
+          "applica_correzione": {
+            "file": "P07.pdf",
+            "correzione": "testo_nero_k100"
+          }
+        }
+      }
+    },
+    {
+      "operatore": "fammi vedere il prima e dopo",
+      "attesi": {
+        "strumenti": [
+          "mostra_prima_dopo"
+        ],
+        "argomenti": {
+          "mostra_prima_dopo": {
+            "originale": "P07.pdf",
+            "corretto": "P07_testo_nero_k100.pdf"
+          }
+        }
+      }
+    }
+  ]
+}

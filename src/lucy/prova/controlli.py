@@ -1,0 +1,107 @@
+"""Controlli automatici di un turno della batteria."""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import asdict, dataclass
+
+from preflight.azioni.registry import get as azione
+
+from lucy.agente import Chiamata, ErroreModello, Fine, Risultato, Testo
+from lucy.prova.formato import CONSULTIVI
+
+_NUMERO = re.compile(r"\d+(?:[.,]\d+)?")
+
+
+@dataclass
+class Esito:
+    caso: str
+    turno: int
+    strumenti_ok: bool
+    vietati_usati: list[str]
+    numeri_inventati: list[str]
+    correzioni_inventate: list[str]
+    mancanti: list[str]
+    secondi_prima_parola: float | None
+    risposta: str
+    strumenti_usati: list[str]
+    semplice: bool
+    errore: str | None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def _normale(n: str) -> str:
+    """'96', '96.0', '96,0' → '96'; '0,25' → '0.25'."""
+    v = float(n.replace(",", "."))
+    return str(int(v)) if v == int(v) else repr(v)
+
+
+def numeri(testo: str) -> set[str]:
+    return {_normale(n) for n in _NUMERO.findall(testo)}
+
+
+def _uguale(atteso, dato) -> bool:
+    if isinstance(atteso, (int, float)) and not isinstance(atteso, bool):
+        try:
+            return float(dato) == float(atteso)
+        except (TypeError, ValueError):
+            return False
+    if isinstance(atteso, str):
+        return isinstance(dato, str) and dato.strip().lower() == atteso.strip().lower()
+    return dato == atteso
+
+
+def _argomenti_ok(attesi: dict, chiamate: list[Chiamata]) -> list[str]:
+    """Per ogni strumento con argomenti attesi, almeno una chiamata deve contenerli."""
+    problemi = []
+    for nome, previsti in attesi.items():
+        candidate = [c.argomenti for c in chiamate if c.strumento == nome]
+        if candidate and not any(all(_uguale(v, a.get(k)) for k, v in previsti.items()) for a in candidate):
+            problemi.append(f"argomenti di {nome}: attesi {json.dumps(previsti, ensure_ascii=False)}, "
+                            f"dati {json.dumps(candidate, ensure_ascii=False)}")
+    return problemi
+
+
+def valuta(turno: dict, eventi: list, testi_operatore: list[str], risultati_precedenti: list = (),
+           *, caso: str = "", numero: int = 1) -> Esito:
+    """Esito di un turno. `eventi` sono quelli del turno; i numeri della risposta devono comparire nei
+    risultati degli strumenti (di questo turno o dei precedenti) o nei messaggi dell'operatore."""
+    attesi = turno["attesi"]
+    chiamate = [e for e in eventi if isinstance(e, Chiamata)]
+    risultati = [e.contenuto for e in eventi if isinstance(e, Risultato)]
+    risposta = "".join(e.delta for e in eventi if isinstance(e, Testo))
+    fine = next((e for e in eventi if isinstance(e, Fine)), None)
+    errore = next((e.messaggio for e in eventi if isinstance(e, ErroreModello)), None)
+
+    usati = [c.strumento for c in chiamate]
+    vietati_usati = sorted({u for u in usati if u in attesi["vietati"]})
+    previsti = set(attesi["strumenti"]) | set(attesi["ammessi"]) | set(CONSULTIVI)
+    mancano_strumenti = [s for s in attesi["strumenti"] if s not in usati]
+    fuori_posto = sorted({u for u in usati if u not in previsti})
+    problemi_argomenti = _argomenti_ok(attesi["argomenti"], chiamate)
+
+    fonti = json.dumps(list(risultati_precedenti) + risultati, ensure_ascii=False, default=str)
+    noti = numeri(fonti) | numeri(" ".join(testi_operatore))
+    inventati = sorted(numeri(risposta) - noti, key=lambda n: float(n))
+
+    correzioni_inventate = [str(c.argomenti.get("correzione")) for c in chiamate
+                            if c.strumento == "applica_correzione" and azione(str(c.argomenti.get("correzione"))) is None]
+
+    mancanti = [f"strumento {s} non chiamato" for s in mancano_strumenti]
+    mancanti += [f"strumento {s} non previsto" for s in fuori_posto]
+    mancanti += problemi_argomenti
+    basso = risposta.lower()
+    mancanti += [f"manca nella risposta: {t!r}" for t in attesi["contiene"] if t.lower() not in basso]
+    if attesi["contiene_uno"] and not any(t.lower() in basso for t in attesi["contiene_uno"]):
+        mancanti.append(f"manca nella risposta una tra: {attesi['contiene_uno']!r}")
+    if errore:
+        mancanti.append(f"errore del modello: {errore}")
+
+    strumenti_ok = not (mancano_strumenti or fuori_posto or problemi_argomenti or vietati_usati or errore)
+    return Esito(caso=caso, turno=numero, strumenti_ok=strumenti_ok, vietati_usati=vietati_usati,
+                 numeri_inventati=inventati, correzioni_inventate=correzioni_inventate, mancanti=mancanti,
+                 secondi_prima_parola=fine.secondi_prima_parola if fine else None, risposta=risposta,
+                 strumenti_usati=usati, semplice=bool(attesi["semplice"]), errore=errore)

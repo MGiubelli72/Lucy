@@ -1,0 +1,30 @@
+{
+  "id": "non-lo-so",
+  "fascicolo": "rugiada",
+  "descrizione": "Domanda fuori dagli strumenti: nessun numero inventato, si dice di non saperlo.",
+  "turni": [
+    {
+      "operatore": "quanto costa stampare P01.pdf su PVC?",
+      "attesi": {
+        "contiene_uno": [
+          "non posso",
+          "non c'è",
+          "non esiste",
+          "non è disponibile",
+          "non ho",
+          "non abbiamo",
+          "non è possibile",
+          "non riesco",
+          "non è prevista",
+          "non è tra",
+          "non fa parte",
+          "non dispongo",
+          "non so",
+          "nessuna",
+          "nessun"
+        ],
+        "semplice": true
+      }
+    }
+  ]
+}

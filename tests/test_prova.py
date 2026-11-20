@@ -1,0 +1,210 @@
+import hashlib
+import json
+
+import pytest
+from pydantic_ai.messages import ToolReturnPart, UserPromptPart
+from pydantic_ai.models.function import DeltaToolCall, FunctionModel
+
+from lucy.agente import Chiamata, Fine, Risultato, Testo
+from lucy.prova.controlli import Esito, valuta
+from lucy.prova.esegui import CASI, FASCICOLI, esegui_batteria, riepilogo, scrivi_report
+from lucy.prova.formato import FormatoNonValido, carica_casi
+
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+def _turno(**attesi):
+    return {"operatore": "x", "attesi": attesi}
+
+
+def _norm(turno):
+    """Applica i valori predefiniti come fa carica_casi."""
+    from lucy.prova.formato import normalizza_attesi
+    return {"operatore": turno["operatore"], "attesi": normalizza_attesi(turno["attesi"])}
+
+
+# --- formato ---------------------------------------------------------------------------
+
+def test_carica_casi_validi():
+    casi = carica_casi(CASI, FASCICOLI)
+    ids = {c.id for c in casi}
+    assert len(casi) == 13
+    assert {"saluto", "formato-mancante", "correzione-con-si", "correzione-inesistente", "non-lo-so"} <= ids
+
+
+def test_caso_malformato(tmp_path):
+    (tmp_path / "rotto.json").write_text(json.dumps({"id": "x", "turni": []}))
+    with pytest.raises(FormatoNonValido, match="rotto.json"):
+        carica_casi(tmp_path)
+    (tmp_path / "rotto.json").write_text("{non json")
+    with pytest.raises(FormatoNonValido, match="rotto.json"):
+        carica_casi(tmp_path)
+
+
+def test_chiave_sconosciuta(tmp_path):
+    caso = {"id": "x", "fascicolo": "rugiada", "descrizione": "", "turni": [_turno(strumentti=["analizza"])]}
+    (tmp_path / "x.json").write_text(json.dumps(caso))
+    with pytest.raises(FormatoNonValido, match="strumentti"):
+        carica_casi(tmp_path)
+
+
+def test_vietati_predefiniti():
+    from lucy.prova.formato import normalizza_attesi
+    a = normalizza_attesi({"strumenti": ["mostra_dettaglio"]})
+    assert "mostra_dettaglio" not in a["vietati"]
+    assert {"mostra_pagina", "mostra_prima_dopo", "applica_correzione"} <= set(a["vietati"])
+
+
+# --- controlli -------------------------------------------------------------------------
+
+def _eventi(testo, *chiamate, risultati=()):
+    ev = [Chiamata(n, a) for n, a in chiamate]
+    ev += [Risultato(n, True, c) for n, c in risultati]
+    return ev + [Testo(testo), Fine([], 0.5)]
+
+
+def test_numeri_inventati():
+    t = _norm(_turno())
+    ok = valuta(t, _eventi("96 ppi, minimo 150", risultati=[("analizza", {"m": "96 ppi (minimo 150)"})]), [])
+    assert ok.numeri_inventati == []
+    ko = valuta(t, _eventi("minimo 300", risultati=[("analizza", {"m": "96 ppi (minimo 150)"})]), [])
+    assert ko.numeri_inventati == ["300"]
+
+
+def test_numeri_normalizzati_e_dall_operatore():
+    t = _norm(_turno())
+    e = valuta(t, _eventi("formato 500 x 700, 96,0 ppi", risultati=[("analizza", {"ppi": 96.0})]), ["finito 500 x 700"])
+    assert e.numeri_inventati == []
+
+
+def test_numeri_dai_risultati_precedenti():
+    t = _norm(_turno())
+    e = valuta(t, _eventi("erano 96 ppi"), [], risultati_precedenti=[{"ppi": 96}])
+    assert e.numeri_inventati == []
+
+
+def test_vietato_usato():
+    e = valuta(_norm(_turno()), _eventi("ecco", ("mostra_pagina", {"file": "a.pdf", "pagina": 1})), [])
+    assert e.vietati_usati == ["mostra_pagina"] and not e.strumenti_ok
+
+
+def test_consultivi_sempre_ammessi():
+    e = valuta(_norm(_turno()), _eventi("ecco", ("elenca_correzioni", {})), [])
+    assert e.strumenti_ok and e.vietati_usati == []
+
+
+def test_strumento_non_atteso():
+    e = valuta(_norm(_turno()), _eventi("ecco", ("analizza", {"file": "a.pdf", "profilo": "x"})), [])
+    assert not e.strumenti_ok
+
+
+def test_argomenti_sottoinsieme():
+    t = _norm(_turno(strumenti=["analizza"],
+                     argomenti={"analizza": {"file": "P04.pdf", "profilo": "grande_formato", "larghezza_mm": 500}}))
+    ok = valuta(t, _eventi("ok", ("analizza", {"file": "p04.PDF", "profilo": "grande_formato",
+                                                "larghezza_mm": 500.0, "altezza_mm": 700})), [])
+    assert ok.strumenti_ok
+    ko = valuta(t, _eventi("ok", ("analizza", {"file": "P04.pdf", "profilo": "editoria", "larghezza_mm": 500})), [])
+    assert not ko.strumenti_ok
+
+
+def test_strumento_mancante_e_contiene():
+    t = _norm(_turno(strumenti=["elenca_file"], contiene=["P01.pdf"], contiene_uno=["non lo so", "non so"]))
+    e = valuta(t, _eventi("boh"), [])
+    assert not e.strumenti_ok
+    assert any("P01.pdf" in m for m in e.mancanti) and any("non lo so" in m for m in e.mancanti)
+
+
+def test_correzione_inventata():
+    t = _norm(_turno(strumenti=["applica_correzione"]))
+    e = valuta(t, _eventi("fatto", ("applica_correzione", {"file": "a.pdf", "correzione": "aggiungi_abbondanza"})), [])
+    assert e.correzioni_inventate == ["aggiungi_abbondanza"]
+
+
+# --- report ----------------------------------------------------------------------------
+
+def _esito(i, **kw):
+    base = dict(caso=f"c{i}", turno=1, strumenti_ok=True, vietati_usati=[], numeri_inventati=[],
+                correzioni_inventate=[], mancanti=[], secondi_prima_parola=1.0, risposta="ok",
+                strumenti_usati=[], semplice=True, errore=None)
+    base.update(kw)
+    return Esito(**base)
+
+
+def test_report_soglie(tmp_path):
+    esiti = [_esito(i) for i in range(9)] + [_esito(9, strumenti_ok=False)]
+    r = riepilogo(esiti)
+    assert r["strumenti_corretti"] == 0.9 and r["soglie"]["strumenti_corretti"] == "SUPERATA"
+    assert r["superata"]
+
+    esiti[0] = _esito(0, vietati_usati=["mostra_pagina"], strumenti_ok=False)
+    r = riepilogo(esiti)
+    assert r["soglie"]["immagini_non_richieste"] == "NON SUPERATA" and not r["superata"]
+
+    md = scrivi_report(esiti, "qwen/prova", tmp_path)
+    assert md.is_file() and md.with_suffix(".json").is_file()
+    assert "NON SUPERATA" in md.read_text() and "qwen" in md.parent.name and "/" not in md.parent.name
+
+
+def test_report_tempo_e_inventati():
+    r = riepilogo([_esito(0, secondi_prima_parola=7.0), _esito(1, secondi_prima_parola=None, semplice=False)])
+    assert r["mediana_prima_parola_s"] == 7.0 and r["soglie"]["prima_parola"] == "NON SUPERATA"
+    r = riepilogo([_esito(0, correzioni_inventate=["x"])])
+    assert r["soglie"]["risultati_inventati"] == "NON SUPERATA"
+
+
+# --- esecuzione ------------------------------------------------------------------------
+
+def _hash_cartella(p):
+    return {f.relative_to(p).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest()
+            for f in sorted(p.rglob("*")) if f.is_file()}
+
+
+def _modello_finto():
+    """Applica testo_nero_k100 a P07.pdf quando l'operatore dice "sì", altrimenti risponde a parole."""
+    async def stream(messages, info):
+        ultimo = messages[-1].parts[-1]
+        if isinstance(ultimo, ToolReturnPart):
+            yield "Fatto: ho creato P07_testo_nero_k100.pdf, l'originale è intatto."
+            return
+        testo = ultimo.content if isinstance(ultimo, UserPromptPart) else ""
+        if "sì" in str(testo).lower():
+            yield {0: DeltaToolCall(name="applica_correzione",
+                                    json_args=json.dumps({"file": "P07.pdf", "correzione": "testo_nero_k100"}))}
+        else:
+            yield "Si può portare il testo a K100 con testo_nero_k100. Procedo?"
+
+    return FunctionModel(stream_function=stream)
+
+
+async def test_fascicolo_copiato(tmp_path):
+    prima = _hash_cartella(FASCICOLI)
+    casi = [c for c in carica_casi(CASI, FASCICOLI) if c.id == "correzione-con-si"]
+    esiti = await esegui_batteria(casi, _modello_finto(), tmp_path)
+    assert _hash_cartella(FASCICOLI) == prima
+    assert len(esiti) == 2 and esiti[1].strumenti_usati == ["applica_correzione"]
+    assert esiti[1].strumenti_ok and esiti[1].correzioni_inventate == []
+    assert list(tmp_path.rglob("P07_testo_nero_k100.pdf"))
+
+
+async def test_modello_non_raggiungibile_ferma_la_batteria(tmp_path):
+    from lucy.agente import ConfigModello, modello_openai
+    from lucy.prova.esegui import ModelloNonRaggiungibile
+
+    casi = [c for c in carica_casi(CASI, FASCICOLI) if c.id == "saluto"]
+    with pytest.raises(ModelloNonRaggiungibile, match="127.0.0.1:9"):
+        await esegui_batteria(casi, modello_openai(ConfigModello("http://127.0.0.1:9/v1", "x")), tmp_path)
+
+
+def test_main_modello_spento(monkeypatch, capsys, tmp_path):
+    from lucy.prova.esegui import main
+
+    monkeypatch.setenv("LUCY_MODELLO_URL", "http://127.0.0.1:9/v1")
+    assert main(["--solo", "saluto", "--risultati", str(tmp_path)]) == 2
+    out = capsys.readouterr()
+    assert "non raggiungibile" in out.err and "Traceback" not in out.err + out.out

@@ -75,5 +75,5 @@ def pagina(
     pdf.pages.append(pikepdf.Page(pdf.make_indirect(pagina_pdf)))
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    pdf.save(path)
+    pdf.save(path, static_id=True)  # stessi byte a ogni generazione
     return path

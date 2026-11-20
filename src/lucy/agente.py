@@ -1,0 +1,171 @@
+"""Lucy: l'agente (Pydantic AI) con la persona e gli strumenti, che produce un flusso di eventi.
+
+La chat da terminale oggi e il server della chat domani si limitano a leggere gli eventi di
+`Lucy.rispondi`: Testo, Chiamata, Risultato, Immagine, Fine, ErroreModello.
+Niente telemetria: né Logfire né instrument; il banner di Pydantic AI è spento.
+"""
+
+from __future__ import annotations
+
+import functools
+import os
+import re
+import time
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pydantic_ai
+from pydantic_ai import Agent, AgentRunResultEvent, Tool
+from pydantic_ai.exceptions import AgentRunError, ModelAPIError
+from pydantic_ai.messages import (FunctionToolCallEvent, FunctionToolResultEvent, ModelMessage, PartDeltaEvent,
+                                  PartStartEvent, TextPart, TextPartDelta, ToolCallPart)
+from pydantic_ai.models import Model
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.openai import OpenAIProvider
+
+from lucy.strumenti import NOMI_STRUMENTI, Strumenti, StrumentoError
+
+pydantic_ai.BANNER_ENABLED = False
+
+PERSONA = (Path(__file__).parent / "persona.md").read_text(encoding="utf-8")
+_v = re.match(r"<!--\s*versione:\s*(\S+)\s*-->", PERSONA)
+PERSONA_VERSIONE: str = _v.group(1) if _v else "?"
+
+
+# --- configurazione del modello ----------------------------------------------------------
+
+@dataclass
+class ConfigModello:
+    url: str
+    nome: str
+    chiave: str = "nessuna"
+
+    @classmethod
+    def da_ambiente(cls) -> ConfigModello:
+        return cls(url=os.environ.get("LUCY_MODELLO_URL") or "http://127.0.0.1:1234/v1",
+                   nome=os.environ.get("LUCY_MODELLO") or "lucy",
+                   chiave=os.environ.get("LUCY_MODELLO_CHIAVE") or "nessuna")
+
+
+def modello_openai(c: ConfigModello) -> Model:
+    """Modello con API compatibile OpenAI (LM Studio sul Mac, vLLM sul PGX)."""
+    return OpenAIChatModel(c.nome, provider=OpenAIProvider(base_url=c.url, api_key=c.chiave))
+
+
+# --- eventi ------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Testo:
+    __test__ = False  # il nome inizia con "Test": pytest non deve raccoglierla
+    delta: str
+
+
+@dataclass(frozen=True)
+class Chiamata:
+    strumento: str
+    argomenti: dict
+
+
+@dataclass(frozen=True)
+class Risultato:
+    strumento: str
+    ok: bool
+    contenuto: dict | str
+
+
+@dataclass(frozen=True)
+class Immagine:
+    file: str  # nome in immagini/ del fascicolo
+    didascalia: str
+
+
+@dataclass(frozen=True)
+class Fine:
+    storia: list[ModelMessage] = field(repr=False)
+    secondi_prima_parola: float | None  # dal messaggio alla prima uscita del modello (testo o chiamata)
+
+
+@dataclass(frozen=True)
+class ErroreModello:
+    messaggio: str
+
+
+Evento = Testo | Chiamata | Risultato | Immagine | Fine | ErroreModello
+
+
+# --- agente ------------------------------------------------------------------------------
+
+def _strumento(strumenti: Strumenti, nome: str):
+    """Il metodo, con la stessa firma e docstring; uno StrumentoError diventa {"errore": ...}
+    e la conversazione continua (il modello legge il messaggio). Non si usa ModelRetry, che
+    consumerebbe i tentativi anche su errori legittimi come "chiedi il formato"."""
+    metodo = getattr(strumenti, nome)
+
+    @functools.wraps(metodo)
+    def chiama(*args, **kwargs):
+        try:
+            return metodo(*args, **kwargs)
+        except StrumentoError as e:
+            return {"errore": str(e)}
+
+    return chiama
+
+
+def _argomenti(part: ToolCallPart) -> dict:
+    try:
+        return part.args_as_dict()
+    except Exception:  # noqa: BLE001 — argomenti non JSON da un modello piccolo
+        return {"argomenti_non_leggibili": str(part.args)}
+
+
+class Lucy:
+    def __init__(self, strumenti: Strumenti, modello: Model, operatore: str = "operatore"):
+        self.strumenti = strumenti
+        self.modello = modello
+        istruzioni = (f"{PERSONA}\n\nStai parlando con {operatore}. "
+                      f"Fascicolo aperto: {strumenti.fascicolo.nome}.")
+        self._agente = Agent(modello, instructions=istruzioni, retries=2,
+                             tools=[Tool(_strumento(strumenti, n), name=n) for n in NOMI_STRUMENTI])
+
+    def _url(self) -> str:
+        return str(getattr(self.modello, "base_url", None) or "?")
+
+    async def rispondi(self, messaggio: str, storia: list[ModelMessage] | None = None) -> AsyncIterator[Evento]:
+        t0 = time.monotonic()
+        prima: float | None = None
+
+        def segna() -> None:
+            nonlocal prima
+            if prima is None:
+                prima = round(time.monotonic() - t0, 3)
+
+        try:
+            async with self._agente.run_stream_events(messaggio, message_history=storia) as eventi:
+                async for e in eventi:
+                    if isinstance(e, PartStartEvent) and isinstance(e.part, TextPart) and e.part.content:
+                        segna()
+                        yield Testo(e.part.content)
+                    elif isinstance(e, PartDeltaEvent) and isinstance(e.delta, TextPartDelta) \
+                            and e.delta.content_delta:
+                        segna()
+                        yield Testo(e.delta.content_delta)
+                    elif isinstance(e, FunctionToolCallEvent):
+                        segna()
+                        yield Chiamata(e.part.tool_name, _argomenti(e.part))
+                    elif isinstance(e, FunctionToolResultEvent):
+                        contenuto = e.part.content
+                        if not isinstance(contenuto, (dict, str)):
+                            contenuto = str(contenuto)
+                        riprovato = getattr(e.part, "outcome", None) in ("retried", "failed")
+                        ok = not riprovato and not (isinstance(contenuto, dict) and "errore" in contenuto)
+                        yield Risultato(e.part.tool_name, ok, contenuto)
+                        if ok and isinstance(contenuto, dict) and isinstance(contenuto.get("immagine"), dict):
+                            img = contenuto["immagine"]
+                            yield Immagine(img.get("file", ""), img.get("didascalia", ""))
+                    elif isinstance(e, AgentRunResultEvent):
+                        yield Fine(e.result.all_messages(), prima)
+        except ModelAPIError as e:
+            yield ErroreModello(f"modello non raggiungibile su {self._url()}: {e}")
+        except AgentRunError as e:
+            yield ErroreModello(f"il modello ha risposto in modo inatteso: {e}")

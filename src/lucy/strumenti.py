@@ -15,8 +15,10 @@ from preflight.azioni.registry import get as azione, tutte as tutte_le_azioni
 from preflight.engine import run_job
 from preflight.recipe import Recipe, load_recipe, parametri_richiesti
 
+from lucy import immagini
 from lucy.fascicolo import Fascicolo, NomeNonValido
-from lucy.riassunto import riassunto_caso
+from lucy.immagini import ImmagineError
+from lucy.riassunto import riassunto_caso, voci_problemi
 
 NOMI_STRUMENTI: tuple[str, ...] = (
     "elenca_file",
@@ -24,6 +26,9 @@ NOMI_STRUMENTI: tuple[str, ...] = (
     "analizza",
     "elenca_correzioni",
     "applica_correzione",
+    "mostra_dettaglio",
+    "mostra_pagina",
+    "mostra_prima_dopo",
 )
 
 
@@ -140,3 +145,72 @@ class Strumenti:
             raise StrumentoError(str(e)) from e
         r["origine"], r["destinazione"] = file, destinazione.name
         return r
+
+    # --- strumenti visivi ------------------------------------------------------------------
+
+    def _immagine(self, img, prefisso: str, didascalia: str) -> dict:
+        nome = immagini.salva_png(img, self.fascicolo.cartella_immagini, prefisso)
+        return {"file": nome, "didascalia": didascalia, "larghezza_px": img.width, "altezza_px": img.height}
+
+    def mostra_dettaglio(self, file: str, problema: int) -> dict:
+        """Usalo SOLO se l'operatore ha chiesto esplicitamente di vedere qualcosa.
+
+        Mostra all'operatore un ingrandimento della zona di un problema trovato dall'ultima analisi
+        del file. Non usarlo per spiegare o proporre: per quello bastano le parole.
+
+        Args:
+            file: nome del file nel fascicolo, già analizzato con analizza.
+            problema: numero del problema nel riassunto dell'analisi (n, da 1).
+        """
+        percorso = self._percorso(file)
+        caso = self.fascicolo.caso(file)
+        if caso is None:
+            raise StrumentoError(f"il file {file!r} non è ancora stato controllato: analizza prima il file.")
+        try:
+            img = immagini.ritaglio(percorso, caso, problema)
+        except ImmagineError as e:
+            raise StrumentoError(str(e)) from e
+        voce = voci_problemi(caso)[problema - 1]
+        dove = f", pagina {voce.pagina}" if voce.pagina else ""
+        didascalia = f"{file}{dove} — problema {problema}: {voce.titolo}. {voce.messaggio}".strip()
+        return {"immagine": self._immagine(img, f"dettaglio-{problema}", didascalia),
+                "problema": {"n": problema, "titolo": voce.titolo, "messaggio": voce.messaggio,
+                             "pagina": voce.pagina}}
+
+    def mostra_pagina(self, file: str, pagina: int) -> dict:
+        """Usalo SOLO se l'operatore ha chiesto esplicitamente di vedere qualcosa.
+
+        Mostra all'operatore una pagina intera del file.
+
+        Args:
+            file: nome del file nel fascicolo, come restituito da elenca_file.
+            pagina: numero della pagina, da 1.
+        """
+        percorso = self._percorso(file)
+        try:
+            img = immagini.pagina(percorso, pagina)
+            totale = immagini.pagine_totali(percorso)
+        except ImmagineError as e:
+            raise StrumentoError(str(e)) from e
+        return {"immagine": self._immagine(img, f"pagina-{pagina}", f"{file}, pagina {pagina} di {totale}"),
+                "file": file, "pagina": pagina, "pagine_totali": totale}
+
+    def mostra_prima_dopo(self, originale: str, corretto: str, pagina: int = 1) -> dict:
+        """Usalo SOLO se l'operatore ha chiesto esplicitamente di vedere qualcosa.
+
+        Mostra all'operatore la stessa pagina di due file affiancati: a sinistra l'originale,
+        a destra la versione corretta.
+
+        Args:
+            originale: nome del file prima della correzione.
+            corretto: nome del file corretto, come restituito da applica_correzione.
+            pagina: numero della pagina da confrontare, da 1.
+        """
+        prima, dopo = self._percorso(originale), self._percorso(corretto)
+        try:
+            img = immagini.prima_dopo(prima, dopo, pagina)
+        except ImmagineError as e:
+            raise StrumentoError(str(e)) from e
+        didascalia = f"pagina {pagina}: a sinistra {originale}, a destra {corretto}"
+        return {"immagine": self._immagine(img, f"prima-dopo-{pagina}", didascalia),
+                "originale": originale, "corretto": corretto, "pagina": pagina}

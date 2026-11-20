@@ -108,6 +108,8 @@ def _strumento(strumenti: Strumenti, nome: str):
             return metodo(*args, **kwargs)
         except StrumentoError as e:
             return {"errore": str(e)}
+        except Exception as e:  # noqa: BLE001 — ultima difesa: la chat non deve chiudersi
+            return {"errore": f"errore interno durante {nome}: {type(e).__name__}: {e}"}
 
     return chiama
 
@@ -144,11 +146,13 @@ class Lucy:
             async with self._agente.run_stream_events(messaggio, message_history=storia) as eventi:
                 async for e in eventi:
                     if isinstance(e, PartStartEvent) and isinstance(e.part, TextPart) and e.part.content:
-                        segna()
+                        if e.part.content.strip():  # le righe vuote iniziali non sono la prima parola
+                            segna()
                         yield Testo(e.part.content)
                     elif isinstance(e, PartDeltaEvent) and isinstance(e.delta, TextPartDelta) \
                             and e.delta.content_delta:
-                        segna()
+                        if e.delta.content_delta.strip():
+                            segna()
                         yield Testo(e.delta.content_delta)
                     elif isinstance(e, FunctionToolCallEvent):
                         segna()

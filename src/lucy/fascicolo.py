@@ -8,10 +8,18 @@ Gli strumenti accettano solo nomi di file, mai percorsi: ogni nome passa da `per
 from __future__ import annotations
 
 import json
+import os
+import tempfile
+import unicodedata
 from pathlib import Path
 
 CARTELLE = ("originali", "corretti", "immagini", "casi")
 _FILE_CERCATI = ("originali", "corretti")
+
+
+def _nfc(nome: str) -> str:
+    """Forma Unicode unica: lo stesso "Città.pdf" può arrivare composto (NFC) o scomposto (NFD, Mac/SMB)."""
+    return unicodedata.normalize("NFC", nome)
 
 
 class NomeNonValido(Exception):
@@ -36,7 +44,7 @@ class Fascicolo:
         """Nomi dei PDF in originali/ e corretti/, ordinati."""
         nomi = set()
         for c in _FILE_CERCATI:
-            nomi.update(p.name for p in (self.radice / c).iterdir()
+            nomi.update(_nfc(p.name) for p in (self.radice / c).iterdir()
                         if p.is_file() and p.suffix.lower() == ".pdf" and not p.name.startswith("."))
         return sorted(nomi, key=str.lower)
 
@@ -52,16 +60,18 @@ class Fascicolo:
     def percorso(self, nome: str) -> Path:
         """Percorso del file `nome`: prima in originali/, poi in corretti/."""
         self._controlla_nome(nome)
+        cercato = _nfc(nome)
         for c in _FILE_CERCATI:
-            p = self.radice / c / nome
-            # confronto esatto sui nomi presenti: sul Mac il disco ignora le maiuscole, sul PGX no
-            if nome in {x.name for x in (self.radice / c).iterdir()}:
+            # confronto esatto (dopo NFC) sui nomi presenti: sul Mac il disco ignora le maiuscole, sul PGX no
+            trovato = next((x for x in (self.radice / c).iterdir() if _nfc(x.name) == cercato), None)
+            if trovato is not None:
+                p = trovato
                 if not self._dentro(p) or not p.is_file():
                     raise NomeNonValido(f"il file {nome!r} non è utilizzabile: punta fuori dal fascicolo.")
                 return p
         presenti = self.file()
-        chiave = nome.lower()
-        simili = [n for n in presenti if n.lower() in (chiave, chiave + ".pdf")]
+        chiave = cercato.casefold()
+        simili = [n for n in presenti if _nfc(n).casefold() in (chiave, chiave + ".pdf")]
         if len(simili) == 1:
             raise NomeNonValido(f"il file {nome!r} non c'è nel fascicolo: forse intendevi {simili[0]!r}? "
                                 "Chiedilo all'operatore se non è chiaro.")
@@ -81,14 +91,20 @@ class Fascicolo:
 
     def _file_caso(self, nome_file: str) -> Path:
         self._controlla_nome(nome_file)
-        return self.radice / "casi" / f"{nome_file}.json"
+        return self.radice / "casi" / f"{_nfc(nome_file)}.json"
 
     def salva_caso(self, nome_file: str, caso: dict) -> None:
         """Salva l'ultima analisi di `nome_file` (sostituisce la precedente)."""
         p = self._file_caso(nome_file)
-        tmp = p.with_name(p.name + ".tmp")
-        tmp.write_text(json.dumps(caso, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(p)
+        # file temporaneo con nome univoco: due salvataggi insieme non si pestano i piedi
+        fd, tmp = tempfile.mkstemp(prefix=".caso-", suffix=".tmp", dir=p.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(caso, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, p)
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise
 
     def caso(self, nome_file: str) -> dict | None:
         p = self._file_caso(nome_file)

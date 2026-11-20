@@ -7,15 +7,20 @@ Gli strumenti accettano solo nomi di file del fascicolo, mai percorsi.
 
 from __future__ import annotations
 
+import functools
+import logging
 import os
+import threading
 from pathlib import Path
 
+import pikepdf
 import preflight
 
 from preflight.azioni.base import AzioneError
 from preflight.azioni.esecutore import applica
 from preflight.azioni.registry import get as azione, tutte as tutte_le_azioni
 from preflight.engine import run_job
+from preflight.pdf.backend import AnalysisError
 from preflight.recipe import Recipe, load_recipe, parametri_richiesti
 
 from lucy import immagini
@@ -38,8 +43,35 @@ NOMI_STRUMENTI: tuple[str, ...] = (
 RICETTE_PREDEFINITE = Path(os.environ.get("LUCY_RICETTE") or Path(preflight.__file__).parents[2] / "ricette")
 
 
+log = logging.getLogger("lucy.strumenti")
+
+# Un solo strumento alla volta in tutto il processo: il motore disegna con pypdfium2, che non è
+# thread-safe, e Pydantic AI / MCP eseguono in thread paralleli le chiamate che il modello fa insieme
+# (provato: crash del processo con due mostra_pagina nella stessa risposta).
+MOTORE = threading.RLock()
+
+
 class StrumentoError(Exception):
     """Errore di uno strumento; il messaggio, in italiano, è destinato al modello."""
+
+
+def _strumento(metodo):
+    """Uno strumento: eseguito in serie (MOTORE) e senza eccezioni diverse da StrumentoError, così la
+    conversazione continua qualunque cosa succeda nel motore. Firma e docstring restano quelle del metodo."""
+
+    @functools.wraps(metodo)
+    def chiama(self, *args, **kwargs):
+        with MOTORE:
+            try:
+                return metodo(self, *args, **kwargs)
+            except StrumentoError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                log.exception("errore inatteso in %s", metodo.__name__)
+                raise StrumentoError(f"errore interno durante {metodo.__name__}: {type(e).__name__}: {e}. "
+                                     "Dillo all'operatore; non inventare un esito.") from e
+
+    return chiama
 
 
 class Strumenti:
@@ -68,6 +100,7 @@ class Strumenti:
 
     # --- strumenti -----------------------------------------------------------------------
 
+    @_strumento
     def elenca_file(self) -> dict:
         """Elenca i file PDF del fascicolo aperto: gli originali del cliente e quelli già corretti.
 
@@ -75,6 +108,7 @@ class Strumenti:
         """
         return {"fascicolo": self.fascicolo.nome, "file": self.fascicolo.file()}
 
+    @_strumento
     def elenca_profili(self) -> dict:
         """Elenca i profili di controllo disponibili (per esempio grande_formato), con una
         descrizione e i dati che servono per usarli (per esempio formato_finito_mm).
@@ -87,6 +121,7 @@ class Strumenti:
             for n, r in self._profili().items()
         ]}
 
+    @_strumento
     def analizza(self, file: str, profilo: str, larghezza_mm: float | None = None,
                  altezza_mm: float | None = None) -> dict:
         """Controlla un file del fascicolo con un profilo e restituisce il riassunto dei problemi
@@ -118,6 +153,7 @@ class Strumenti:
         self.fascicolo.salva_caso(file, caso)
         return riassunto_caso(caso)
 
+    @_strumento
     def elenca_correzioni(self) -> dict:
         """Elenca le correzioni automatiche disponibili, con descrizione e parametri.
 
@@ -128,6 +164,7 @@ class Strumenti:
             for a in tutte_le_azioni()
         ]}
 
+    @_strumento
     def applica_correzione(self, file: str, correzione: str, parametri: dict | None = None) -> dict:
         """Applica una correzione a un file e salva il risultato come nuovo file nel fascicolo;
         l'originale non viene mai modificato. Restituisce cosa è cambiato e la verifica.
@@ -149,6 +186,9 @@ class Strumenti:
             r = applica(origine, destinazione, cls(), parametri or {}).to_dict()
         except AzioneError as e:
             raise StrumentoError(str(e)) from e
+        except (pikepdf.PdfError, AnalysisError) as e:
+            raise StrumentoError(f"il file {file!r} non è leggibile come PDF ({e}): nessuna correzione applicata. "
+                                 "Dillo all'operatore.") from e
         r["origine"], r["destinazione"] = file, destinazione.name
         return r
 
@@ -158,6 +198,7 @@ class Strumenti:
         nome = immagini.salva_png(img, self.fascicolo.cartella_immagini, prefisso)
         return {"file": nome, "didascalia": didascalia, "larghezza_px": img.width, "altezza_px": img.height}
 
+    @_strumento
     def mostra_dettaglio(self, file: str, problema: int) -> dict:
         """Usalo SOLO se l'operatore ha chiesto esplicitamente di vedere qualcosa.
 
@@ -183,6 +224,7 @@ class Strumenti:
                 "problema": {"n": problema, "titolo": voce.titolo, "messaggio": voce.messaggio,
                              "pagina": voce.pagina}}
 
+    @_strumento
     def mostra_pagina(self, file: str, pagina: int) -> dict:
         """Usalo SOLO se l'operatore ha chiesto esplicitamente di vedere qualcosa.
 
@@ -201,6 +243,7 @@ class Strumenti:
         return {"immagine": self._immagine(img, f"pagina-{pagina}", f"{file}, pagina {pagina} di {totale}"),
                 "file": file, "pagina": pagina, "pagine_totali": totale}
 
+    @_strumento
     def mostra_prima_dopo(self, originale: str, corretto: str, pagina: int = 1) -> dict:
         """Usalo SOLO se l'operatore ha chiesto esplicitamente di vedere qualcosa.
 

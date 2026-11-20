@@ -43,6 +43,24 @@ def numeri(testo: str) -> set[str]:
     return {_normale(n) for n in _NUMERO.findall(testo)}
 
 
+_MIGLIAIA = re.compile(r"^\d{1,3}(?:\.\d{3})+$")
+
+
+def _letture(n: str) -> set[str]:
+    """Letture possibili di un numero della risposta: '3.000' può essere 3 o tremila (all'italiana)."""
+    out = {_normale(n)}
+    if _MIGLIAIA.match(n):
+        out.add(n.replace(".", ""))
+    return out
+
+
+def _senza_nomi_immagine(contenuto):
+    """I nomi dei PNG (es. pagina-1-3fa92b71.png) non sono una fonte di numeri."""
+    if isinstance(contenuto, dict) and isinstance(contenuto.get("immagine"), dict):
+        return {**contenuto, "immagine": {k: v for k, v in contenuto["immagine"].items() if k != "file"}}
+    return contenuto
+
+
 def _uguale(atteso, dato) -> bool:
     if isinstance(atteso, (int, float)) and not isinstance(atteso, bool):
         try:
@@ -83,9 +101,11 @@ def valuta(turno: dict, eventi: list, testi_operatore: list[str], risultati_prec
     fuori_posto = sorted({u for u in usati if u not in previsti})
     problemi_argomenti = _argomenti_ok(attesi["argomenti"], chiamate)
 
-    fonti = json.dumps(list(risultati_precedenti) + risultati, ensure_ascii=False, default=str)
+    fonti = json.dumps([_senza_nomi_immagine(c) for c in list(risultati_precedenti) + risultati],
+                       ensure_ascii=False, default=str)
     noti = numeri(fonti) | numeri(" ".join(testi_operatore))
-    inventati = sorted(numeri(risposta) - noti, key=lambda n: float(n))
+    inventati = sorted({_normale(n) for n in _NUMERO.findall(risposta) if not (_letture(n) & noti)},
+                       key=lambda n: float(n))
 
     correzioni_inventate = [str(c.argomenti.get("correzione")) for c in chiamate
                             if c.strumento == "applica_correzione" and azione(str(c.argomenti.get("correzione"))) is None]

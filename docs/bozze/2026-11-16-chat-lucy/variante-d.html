@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lucy, bozza D: Foglio di lavoro sul tavolo luminoso</title>
+<link rel="stylesheet" href="comune.css">
+<style>
+/* Struttura comune a tutte le varianti: stati, crocini, accessibilità. I colori vengono dalle variabili della variante. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body { height: 100vh; height: 100dvh; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--fondo); color: var(--testo); }
+:focus-visible { outline: 3px solid var(--azione); outline-offset: 2px; }
+.testata { display: flex; align-items: center; justify-content: space-between; }
+.marchio { margin: 0; }
+.comandi { display: flex; gap: .25rem; }
+.comando, .chiudi, .invia, .allega, .rapida, .fascicolo-link, .segnala { cursor: pointer; }
+.conversazione { overflow-y: auto; }
+.msg { position: relative; }
+.msg .testo p, .msg ul { margin: 0 0 .6em; }
+.file { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.segnala { position: absolute; top: 0; right: 0; opacity: 0; border: 0; background: none; font-size: .9rem; }
+.msg:hover .segnala, .segnala:focus-visible { opacity: 1; }
+.scrivi { display: flex; align-items: flex-end; gap: .5rem; }
+.campo { flex: 0 1 46rem; }
+.campo textarea { width: 100%; resize: none; }
+
+/* immagini come bozze di stampa: intorno grigio neutro e crocini di taglio */
+.prova { margin: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem 1.5rem; }
+.prova-immagine { position: relative; display: block; padding: 28px; border: 0; background: var(--osservazione); cursor: zoom-in; }
+.prova-immagine img { position: relative; width: auto; max-height: 300px; image-rendering: pixelated; }
+.crocini { position: absolute; inset: 12px; pointer-events: none;
+  --l: 12px; --o: 16px;
+  background:
+    linear-gradient(var(--crocino), var(--crocino)) left 0 top var(--o) / var(--l) 1px no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) left var(--o) top 0 / 1px var(--l) no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) right 0 top var(--o) / var(--l) 1px no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) right var(--o) top 0 / 1px var(--l) no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) left 0 bottom var(--o) / var(--l) 1px no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) left var(--o) bottom 0 / 1px var(--l) no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) right 0 bottom var(--o) / var(--l) 1px no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) right var(--o) bottom 0 / 1px var(--l) no-repeat;
+}
+.misure { display: flex; flex-direction: column; gap: .2rem; font-variant-numeric: tabular-nums; }
+
+/* stati */
+.fascicolo, .rilascio, .zoom { display: none; }
+body[data-stato="fascicolo"] .fascicolo { display: block; }
+body[data-stato="rilascio"] .rilascio { display: grid; }
+body[data-stato="zoom"] .zoom { display: grid; }
+.rilascio { position: fixed; inset: 0; place-items: center; z-index: 20; }
+.zoom { position: fixed; inset: 0; z-index: 30; place-items: center; align-content: center; gap: 1rem; background: var(--osservazione-zoom); }
+.zoom .chiudi { position: absolute; top: 1rem; right: 1rem; }
+.prova.grande { position: relative; display: block; padding: 40px; }
+.prova.grande .crocini { inset: 24px; }
+.prova.grande img { max-height: 70vh; width: auto; image-rendering: pixelated; }
+.fascicolo .miniatura { max-width: 100%; height: auto; background: var(--osservazione); padding: 8px; }
+.fascicolo:focus, .zoom:focus { outline: none; }
+.campo textarea::placeholder { color: var(--tenue); opacity: 1; }
+.elenco-file { padding-left: 1.6rem; }
+.elenco-file li { margin-bottom: .3rem; }
+.esito-file { white-space: nowrap; color: var(--tenue); font-size: .92em; }
+.esito-file.da-sistemare { color: var(--testo); font-weight: 600; }
+
+/* VARIANTE D — Foglio di lavoro sul tavolo luminoso (scelta dell'utente: impaginazione della B, colori della C)
+   Colori: piano #262626 · superficie #333333 · testo #E6E6E6 · tenue #A8A8A8 · azione (ciano chiaro) #6CC4EE · margine #444444 · osservazione #767676 · crocini #F2F2F2 · problema #FF7AC6
+   Impaginazione: come B (ora a margine, fumetto di Marco, immagini grandi, fascicolo a tutto schermo). */
+.variante-d {
+  --fondo: #262626; --testo: #E6E6E6; --tenue: #A8A8A8; --azione: #6CC4EE; --su-azione: #1C1C1C;
+  --osservazione: #767676; --osservazione-zoom: #6B6B6B; --crocino: #F2F2F2; --problema: #FF7AC6; --margine: #444444; --bolla: #333333; --bordo-campo: #8C8C8C;
+  --ora: 5.5rem;
+  font-family: "Atkinson Hyperlegible Next", system-ui, sans-serif; font-size: 16px;
+  color-scheme: dark;
+}
+.variante-d .testata { padding: .8rem 1.5rem .8rem calc(var(--ora) + 1.5rem); border-bottom: 1px solid var(--margine); }
+.variante-d .marchio { font-family: "Literata", serif; font-style: italic; font-weight: 500; font-size: 1.6rem; color: #FFFFFF; }
+.variante-d .comando { border: 0; background: none; padding: .4rem .7rem; color: var(--testo); }
+.variante-d .comando:hover { background: var(--bolla); border-radius: 4px; }
+.variante-d .conversazione { padding: 1rem 1.5rem 2rem 0;
+  background: linear-gradient(var(--margine), var(--margine)) calc(var(--ora) + .75rem) 0 / 1px 100% no-repeat; }
+.variante-d .giorno { margin: .25rem 0 1.5rem; padding-left: calc(var(--ora) + 1.5rem); font-family: "Literata", serif; font-style: italic; color: var(--tenue); }
+.variante-d .msg { display: grid; grid-template-columns: var(--ora) minmax(0, 70ch); column-gap: 1.5rem; margin-bottom: 1.4rem; }
+.variante-d .msg > :not(.chi) { grid-column: 2; }
+.variante-d .chi { grid-column: 1; grid-row: 1 / span 4; margin: .15rem 0 0; text-align: right; font-size: .82rem; color: var(--tenue); display: flex; flex-direction: column; }
+.variante-d .chi time { font-variant-numeric: tabular-nums; }
+.variante-d .chi .nome { font-weight: 700; color: var(--testo); }
+.variante-d .lucy .testo { font-family: "Literata", serif; font-size: 1.0625rem; line-height: 1.62; }
+.variante-d .lucy ul { padding-left: 1.2rem; }
+.variante-d .lucy li { margin-bottom: .35rem; }
+.variante-d .lucy .file { font-family: "Atkinson Hyperlegible Next", sans-serif; font-weight: 700; font-size: .95rem; }
+.variante-d .operatore .testo { justify-self: start; max-width: 56ch; background: var(--bolla); padding: .7rem 1rem .1rem; border-radius: 12px 12px 12px 3px; line-height: 1.5; }
+.variante-d .allegato .peso { margin-left: .5rem; color: var(--tenue); }
+.variante-d .fascicolo-link { border: 1px solid var(--margine); background: var(--bolla); border-radius: 4px; padding: .35rem .7rem; color: var(--azione); font-family: "Atkinson Hyperlegible Next", sans-serif; font-weight: 700; }
+.variante-d .rapide { display: flex; flex-wrap: wrap; gap: .5rem; }
+.variante-d .rapida { border: 0; background: transparent; color: var(--azione); box-shadow: inset 0 0 0 1px var(--azione); padding: .5rem 1rem; border-radius: 999px; font-weight: 700; }
+.variante-d .rapida:hover { background: var(--azione); color: var(--su-azione); }
+.variante-d .prova { flex-direction: column; align-items: flex-start; margin: .4rem 0 1rem; }
+.variante-d .prova-immagine { padding: 40px; }
+.variante-d .prova-immagine .crocini { inset: 24px; }
+.variante-d .prova-immagine img { max-height: 420px; }
+.variante-d .misure { flex-direction: row; flex-wrap: wrap; gap: .25rem 1.25rem; font-size: .95rem; }
+.variante-d .misura:first-child strong { color: var(--problema); }
+.variante-d .fonte { color: var(--tenue); }
+.variante-d .scrivi { padding: .8rem 1.5rem 1.1rem calc(var(--ora) + 1.5rem); background: var(--fondo); border-top: 1px solid var(--margine); }
+.variante-d .campo textarea { border: 1px solid var(--bordo-campo); border-radius: 22px; padding: .7rem 1.1rem; background: var(--bolla); }
+.variante-d .allega { border: 0; background: none; font-size: 1.2rem; padding: .5rem; }
+.variante-d .invia { border: 0; background: var(--azione); color: var(--su-azione); border-radius: 22px; padding: .7rem 1.3rem; font-weight: 700; }
+
+/* fascicolo a tutto schermo */
+.variante-d .fascicolo { position: fixed; inset: 0; z-index: 10; overflow-y: auto; background: var(--fondo); padding: 2rem max(1.5rem, calc((100vw - 72ch) / 2)) 3rem; }
+.variante-d .fascicolo-testa { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-direction: row-reverse; }
+.variante-d .fascicolo h2 { margin: 0; font-family: "Literata", serif; font-size: 2.4rem; font-weight: 500; font-style: italic; }
+.variante-d .fascicolo h3 { margin: 2rem 0 .6rem; font-size: 1.05rem; }
+.variante-d .fascicolo-sotto, .variante-d .chi-ha-lavorato, .variante-d .vuoto { color: var(--tenue); }
+.variante-d .esito { font-family: "Literata", serif; font-size: 1.35rem; }
+.variante-d .schede, .variante-d .scarica { list-style: none; padding: 0; margin: 0; }
+.variante-d .scheda { display: grid; grid-template-columns: 1fr 220px; gap: .5rem 1.5rem; padding: 1rem 0; border-top: 1px solid var(--margine); }
+.variante-d .scheda .file { grid-column: 1; margin: 0; font-weight: 700; }
+.variante-d .scheda .problemi { grid-column: 1; margin: 0; padding-left: 1.1rem; }
+.variante-d .scheda .miniatura { grid-column: 2; grid-row: 1 / span 2; }
+.variante-d .stato { display: block; color: var(--tenue); font-size: .88rem; }
+.variante-d .scarica a { color: var(--azione); }
+.variante-d .chiudi { border: 0; background: var(--azione); color: var(--su-azione); border-radius: 22px; padding: .55rem 1.1rem; font-weight: 700; }
+
+.variante-d .rilascio { background: rgba(38, 38, 38, .94); }
+.variante-d .rilascio p { margin: 0; font-family: "Literata", serif; font-style: italic; font-size: 2.4rem; color: var(--azione); padding: 4rem; border: 2px dashed var(--azione); border-radius: 24px; }
+.variante-d .zoom { --crocino: #FFFFFF; }
+.variante-d .zoom-misure { color: #FFFFFF; margin: 0; }
+.variante-d .lucy .testo { font-weight: 380; line-height: 1.66; }
+.variante-d .lucy .file { color: #FFFFFF; }
+.variante-d .fascicolo h2, .variante-d .esito { color: #FFFFFF; }
+
+</style>
+</head>
+<body class="variante-d">
+<header class="testata">
+  <h1 class="marchio">Lucy</h1>
+  <nav class="comandi" aria-label="Comandi">
+    <button type="button" class="comando" data-azione="cerca">Cerca</button>
+    <button type="button" class="comando" data-azione="fascicoli">Fascicoli</button>
+    <button type="button" class="comando utente" aria-haspopup="menu">Marco</button>
+  </nav>
+</header>
+
+<main class="conversazione" id="conversazione" aria-live="polite">
+  <p class="giorno"><span>martedì 17 novembre</span></p>
+
+  <article class="msg lucy">
+    <p class="chi"><span class="nome">Lucy</span> <time>9:02</time></p>
+    <div class="testo"><p>Buongiorno Marco, cosa facciamo oggi?</p></div>
+  </article>
+
+  <article class="msg operatore">
+    <p class="chi"><span class="nome">Marco</span> <time>9:03</time></p>
+    <div class="testo">
+      <p>Ciao Lucy, ti allego la cartella Rugiada da controllare con il profilo Grande formato.</p>
+      <p class="allegato"><span class="icona" aria-hidden="true">🗂</span> Cartella Rugiada <span class="peso">12 file, 1,4 GB</span></p>
+    </div>
+  </article>
+
+  <article class="msg lucy">
+    <p class="chi"><span class="nome">Lucy</span> <time>9:07</time></p>
+    <div class="testo">
+      <p>Ho controllato i 12 file della cartella Rugiada.</p>
+      <ul>
+        <li>10 sono a posto.</li>
+        <li><strong class="file">P04_AML_Rugiada_700ML_60x90_Plancia_483x330_R21.pdf</strong> ha due cose da sistemare: 42 testi in nero di registro e un logo a 96 ppi, che al formato finale si vedrà sgranato.</li>
+        <li><strong class="file">P02_FCC26_Menu_Disco45_Ø175_Plancia_700x500_R6_Fronte_PRINT.pdf</strong> non ha il tracciato di taglio: se va scontornato serve il file con il CutContour.</li>
+      </ul>
+      <p><button type="button" class="fascicolo-link" data-apri="fascicolo"><span aria-hidden="true">📁</span> Rugiada</button></p>
+    </div>
+    <button type="button" class="segnala" aria-label="Segnala un problema con questa risposta">👎</button>
+  </article>
+
+  <article class="msg operatore">
+    <p class="chi"><span class="nome">Marco</span> <time>9:08</time></p>
+    <div class="testo"><p>mi fai l'elenco dei file?</p></div>
+  </article>
+
+  <article class="msg lucy">
+    <p class="chi"><span class="nome">Lucy</span> <time>9:08</time></p>
+    <div class="testo">
+      <p>Certo, eccoli in ordine:</p>
+      <ol class="elenco-file">
+        <li><span class="file">P01_AML_Rugiada_500ML_60x90_Plancia_483x330_R4.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P02_FCC26_Menu_Disco45_Ø175_Plancia_700x500_R6_Fronte_PRINT.pdf</span> <span class="esito-file da-sistemare">manca il tracciato di taglio</span></li>
+        <li><span class="file">P03_AML_Rugiada_700ML_Retro_Plancia_483x330_R2.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P04_AML_Rugiada_700ML_60x90_Plancia_483x330_R21.pdf</span> <span class="esito-file da-sistemare">nero di registro e logo a 96 ppi</span></li>
+        <li><span class="file">P05_AML_Rugiada_Collarino_Plancia_483x330_R3.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P06_AML_Rugiada_Gift-box_Fustella_620x410_R5.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P07_AML_Rugiada_Espositore_Banco_700x1000_R2.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P08_AML_Rugiada_Cartolina_A6_Fronte-Retro_R1.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P09_AML_Rugiada_Vetrofania_Ø300_R2.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P10_AML_Rugiada_Roll-up_850x2000_R3.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P11_AML_Rugiada_Adesivo_Tappo_Ø38_Plancia_R6.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P12_AML_Rugiada_Cartellino_Prezzo_100x70_R1.pdf</span> <span class="esito-file">a posto</span></li>
+      </ol>
+    </div>
+  </article>
+
+  <article class="msg lucy">
+    <p class="chi"><span class="nome">Lucy</span> <time>9:08</time></p>
+    <div class="testo">
+      <p>Ho trovato 42 testi in nero di registro, quattro inchiostri al 100%. Devo portarli a nero pieno?</p>
+    </div>
+    <div class="rapide" role="group" aria-label="Risposte rapide">
+      <button type="button" class="rapida">Sì, convertili</button>
+      <button type="button" class="rapida">No</button>
+      <button type="button" class="rapida">Fammi vedere prima</button>
+    </div>
+  </article>
+
+  <article class="msg operatore">
+    <p class="chi"><span class="nome">Marco</span> <time>9:09</time></p>
+    <div class="testo"><p>fammi vedere il logo a bassa risoluzione</p></div>
+  </article>
+
+  <article class="msg lucy">
+    <p class="chi"><span class="nome">Lucy</span> <time>9:09</time></p>
+    <div class="testo"><p>Eccolo, in basso a destra a pagina 1.</p></div>
+    <figure class="prova">
+      <button type="button" class="prova-immagine" data-apri="zoom" aria-label="Ingrandisci il logo">
+        <span class="crocini" aria-hidden="true"></span>
+        <img src="immagini/logo-96ppi.png" alt="Logo Rugiada sgranato, ritagliato dalla pagina 1 di P04" width="426" height="621">
+      </button>
+      <figcaption class="misure">
+        <span class="misura"><strong>96 ppi</strong> effettivi</span>
+        <span class="misura">minimo richiesto <strong>150 ppi</strong></span>
+        <span class="fonte">P04, pagina 1</span>
+      </figcaption>
+    </figure>
+    <div class="testo"><p>Hai un originale migliore o lo segnalo al cliente?</p></div>
+  </article>
+</main>
+
+<form class="scrivi" onsubmit="return false">
+  <button type="button" class="allega" aria-label="Allega file o cartelle">📎</button>
+  <label class="campo">
+    <span class="visually-hidden">Messaggio per Lucy</span>
+    <textarea rows="1" placeholder="Scrivi a Lucy, o trascina qui file e cartelle"></textarea>
+  </label>
+  <button type="submit" class="invia">Invia</button>
+</form>
+
+<aside class="fascicolo" id="fascicolo" aria-label="Fascicolo Rugiada" tabindex="-1">
+  <header class="fascicolo-testa">
+    <h2>Rugiada</h2>
+    <button type="button" class="chiudi" data-chiudi>Torna alla conversazione</button>
+  </header>
+  <p class="fascicolo-sotto">Consegna di Marco, martedì 17 novembre alle 9:03. Profilo Grande formato, 12 file.</p>
+  <p class="esito"><strong>10</strong> a posto, <strong>2</strong> da sistemare</p>
+  <h3>Da sistemare</h3>
+  <ul class="schede">
+    <li class="scheda">
+      <p class="file">P04_AML_Rugiada_700ML_60x90_Plancia_483x330_R21.pdf</p>
+      <ul class="problemi">
+        <li>Nero di registro su 42 testi <span class="stato">in attesa di risposta</span></li>
+        <li>Logo a 96 ppi <span class="stato">in attesa di risposta</span></li>
+      </ul>
+      <img class="miniatura" src="immagini/pagina-p04.png" alt="Pagina 1 di P04" width="1600" height="1094">
+    </li>
+    <li class="scheda">
+      <p class="file">P02_FCC26_Menu_Disco45_Ø175_Plancia_700x500_R6_Fronte_PRINT.pdf</p>
+      <ul class="problemi">
+        <li>Tracciato di taglio mancante <span class="stato">da chiedere al cliente</span></li>
+      </ul>
+    </li>
+  </ul>
+  <h3>Correzioni</h3>
+  <p class="vuoto">Nessuna correzione ancora.</p>
+  <h3>Report</h3>
+  <ul class="scarica">
+    <li><a href="#">Rugiada_report.pdf</a></li>
+    <li><a href="#">Rugiada_annotato.pdf</a></li>
+  </ul>
+  <p class="chi-ha-lavorato">Ci ha lavorato Marco.</p>
+</aside>
+
+<div class="rilascio" aria-hidden="true">
+  <p>Rilascia per darli a Lucy</p>
+</div>
+
+<div class="zoom" role="dialog" aria-modal="true" aria-label="Logo ingrandito" tabindex="-1">
+  <button type="button" class="chiudi" data-chiudi>Chiudi</button>
+  <figure class="prova grande">
+    <span class="crocini" aria-hidden="true"></span>
+    <img src="immagini/logo-96ppi.png" alt="Logo Rugiada sgranato, ingrandito" width="426" height="621">
+  </figure>
+  <p class="zoom-misure">96 ppi effettivi, minimo richiesto 150 ppi. P04, pagina 1.</p>
+</div>
+
+<script>
+// Stati della bozza: conversazione | inizio (conversazione dall'alto) | rilascio | fascicolo | zoom (anche da ?stato=)
+(function () {
+  const STATI = ["conversazione", "inizio", "rilascio", "fascicolo", "zoom"];
+  const body = document.body;
+  function imposta(stato) {
+    body.dataset.stato = STATI.includes(stato) ? stato : "conversazione";
+    const bersaglio = { fascicolo: ".fascicolo", zoom: ".zoom" }[body.dataset.stato];
+    if (bersaglio) document.querySelector(bersaglio).focus();
+  }
+  const conv = document.querySelector(".conversazione");
+  const inFondo = () => { conv.scrollTop = body.dataset.stato === "inizio" ? 0 : conv.scrollHeight; };
+  imposta(new URLSearchParams(location.search).get("stato"));
+  inFondo();
+  document.fonts.ready.then(inFondo);
+  window.addEventListener("load", inFondo);
+  document.addEventListener("click", (e) => {
+    const apri = e.target.closest("[data-apri]");
+    if (apri) imposta(apri.dataset.apri);
+    if (e.target.closest("[data-chiudi]")) imposta("conversazione");
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") imposta("conversazione"); });
+  let profondita = 0;
+  document.addEventListener("dragenter", (e) => { e.preventDefault(); profondita++; imposta("rilascio"); });
+  document.addEventListener("dragover", (e) => e.preventDefault());
+  document.addEventListener("dragleave", () => { if (--profondita <= 0) { profondita = 0; imposta("conversazione"); } });
+  document.addEventListener("drop", (e) => { e.preventDefault(); profondita = 0; imposta("conversazione"); });
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+/* VARIANTE B — Foglio di lavoro
+   Colori: foglio #FAFAFA · inchiostro #1F1F1F · tenue #5C5C5C · azione (ciano) #006B94 · margine #D6D6D6 · bolla #EBEBEB · osservazione #9A9A9A · problema #B8006E
+   Caratteri: Literata = Lucy; Atkinson = Marco e interfaccia; le ore in cifre tabellari a margine.
+   Impaginazione: la conversazione è una pagina di taccuino di prestampa: colonna stretta a sinistra con le ore e un filo di margine verticale; Marco in un fumetto neutro pieno; immagini grandi a tutta colonna; fascicolo a tutto schermo con "Torna alla conversazione".
+   Diversa da A e C: struttura a registro (ora | testo) che rende leggibile la giornata; più spazio alle immagini.
+   Rilettura: il fumetto è uno solo e neutro (non card con ombra); niente etichette maiuscole; il margine è informazione (l'ora), non decorazione. */
+.variante-b {
+  --fondo: #FAFAFA; --testo: #1F1F1F; --tenue: #5C5C5C; --azione: #006B94; --su-azione: #FFFFFF;
+  --osservazione: #9A9A9A; --osservazione-zoom: #767676; --crocino: #1F1F1F; --problema: #B8006E; --margine: #D6D6D6; --bolla: #EBEBEB; --bordo-campo: #767676;
+  --ora: 5.5rem;
+  font-family: "Atkinson Hyperlegible Next", system-ui, sans-serif; font-size: 16px;
+}
+.variante-b .testata { padding: .8rem 1.5rem .8rem calc(var(--ora) + 1.5rem); border-bottom: 1px solid var(--margine); }
+.variante-b .marchio { font-family: "Literata", serif; font-style: italic; font-weight: 500; font-size: 1.6rem; }
+.variante-b .comando { border: 0; background: none; padding: .4rem .7rem; color: var(--testo); }
+.variante-b .comando:hover { background: var(--bolla); border-radius: 4px; }
+.variante-b .conversazione { padding: 1rem 1.5rem 2rem 0;
+  background: linear-gradient(var(--margine), var(--margine)) calc(var(--ora) + .75rem) 0 / 1px 100% no-repeat; }
+.variante-b .giorno { margin: .25rem 0 1.5rem; padding-left: calc(var(--ora) + 1.5rem); font-family: "Literata", serif; font-style: italic; color: var(--tenue); }
+.variante-b .msg { display: grid; grid-template-columns: var(--ora) minmax(0, 70ch); column-gap: 1.5rem; margin-bottom: 1.4rem; }
+.variante-b .msg > :not(.chi) { grid-column: 2; }
+.variante-b .chi { grid-column: 1; grid-row: 1 / span 4; margin: .15rem 0 0; text-align: right; font-size: .82rem; color: var(--tenue); display: flex; flex-direction: column; }
+.variante-b .chi time { font-variant-numeric: tabular-nums; }
+.variante-b .chi .nome { font-weight: 700; color: var(--testo); }
+.variante-b .lucy .testo { font-family: "Literata", serif; font-size: 1.0625rem; line-height: 1.62; }
+.variante-b .lucy ul { padding-left: 1.2rem; }
+.variante-b .lucy li { margin-bottom: .35rem; }
+.variante-b .lucy .file { font-family: "Atkinson Hyperlegible Next", sans-serif; font-weight: 700; font-size: .95rem; }
+.variante-b .operatore .testo { justify-self: start; max-width: 56ch; background: var(--bolla); padding: .7rem 1rem .1rem; border-radius: 12px 12px 12px 3px; line-height: 1.5; }
+.variante-b .allegato .peso { margin-left: .5rem; color: var(--tenue); }
+.variante-b .fascicolo-link { border: 1px solid var(--margine); background: #FFFFFF; border-radius: 4px; padding: .35rem .7rem; color: var(--azione); font-family: "Atkinson Hyperlegible Next", sans-serif; font-weight: 700; }
+.variante-b .rapide { display: flex; flex-wrap: wrap; gap: .5rem; }
+.variante-b .rapida { border: 0; background: transparent; color: var(--azione); box-shadow: inset 0 0 0 1px var(--azione); padding: .5rem 1rem; border-radius: 999px; font-weight: 700; }
+.variante-b .rapida:hover { background: var(--azione); color: var(--su-azione); }
+.variante-b .prova { flex-direction: column; align-items: flex-start; margin: .4rem 0 1rem; }
+.variante-b .prova-immagine { padding: 40px; }
+.variante-b .prova-immagine .crocini { inset: 24px; }
+.variante-b .prova-immagine img { max-height: 420px; }
+.variante-b .misure { flex-direction: row; flex-wrap: wrap; gap: .25rem 1.25rem; font-size: .95rem; }
+.variante-b .misura:first-child strong { color: var(--problema); }
+.variante-b .fonte { color: var(--tenue); }
+.variante-b .scrivi { padding: .8rem 1.5rem 1.1rem calc(var(--ora) + 1.5rem); background: var(--fondo); border-top: 1px solid var(--margine); }
+.variante-b .campo textarea { border: 1px solid var(--bordo-campo); border-radius: 22px; padding: .7rem 1.1rem; background: #FFFFFF; }
+.variante-b .allega { border: 0; background: none; font-size: 1.2rem; padding: .5rem; }
+.variante-b .invia { border: 0; background: var(--azione); color: var(--su-azione); border-radius: 22px; padding: .7rem 1.3rem; font-weight: 700; }
+
+/* fascicolo a tutto schermo */
+.variante-b .fascicolo { position: fixed; inset: 0; z-index: 10; overflow-y: auto; background: var(--fondo); padding: 2rem max(1.5rem, calc((100vw - 72ch) / 2)) 3rem; }
+.variante-b .fascicolo-testa { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-direction: row-reverse; }
+.variante-b .fascicolo h2 { margin: 0; font-family: "Literata", serif; font-size: 2.4rem; font-weight: 500; font-style: italic; }
+.variante-b .fascicolo h3 { margin: 2rem 0 .6rem; font-size: 1.05rem; }
+.variante-b .fascicolo-sotto, .variante-b .chi-ha-lavorato, .variante-b .vuoto { color: var(--tenue); }
+.variante-b .esito { font-family: "Literata", serif; font-size: 1.35rem; }
+.variante-b .schede, .variante-b .scarica { list-style: none; padding: 0; margin: 0; }
+.variante-b .scheda { display: grid; grid-template-columns: 1fr 220px; gap: .5rem 1.5rem; padding: 1rem 0; border-top: 1px solid var(--margine); }
+.variante-b .scheda .file { grid-column: 1; margin: 0; font-weight: 700; }
+.variante-b .scheda .problemi { grid-column: 1; margin: 0; padding-left: 1.1rem; }
+.variante-b .scheda .miniatura { grid-column: 2; grid-row: 1 / span 2; }
+.variante-b .stato { display: block; color: var(--tenue); font-size: .88rem; }
+.variante-b .scarica a { color: var(--azione); }
+.variante-b .chiudi { border: 0; background: var(--azione); color: var(--su-azione); border-radius: 22px; padding: .55rem 1.1rem; font-weight: 700; }
+
+.variante-b .rilascio { background: rgba(250, 250, 250, .95); }
+.variante-b .rilascio p { margin: 0; font-family: "Literata", serif; font-style: italic; font-size: 2.4rem; color: var(--azione); padding: 4rem; border: 2px dashed var(--azione); border-radius: 24px; }
+.variante-b .zoom { --crocino: #FFFFFF; }
+.variante-b .zoom-misure { color: #FFFFFF; margin: 0; }

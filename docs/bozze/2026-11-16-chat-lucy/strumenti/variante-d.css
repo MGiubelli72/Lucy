@@ -1,0 +1,67 @@
+/* VARIANTE D — Foglio di lavoro sul tavolo luminoso (scelta dell'utente: impaginazione della B, colori della C)
+   Colori: piano #262626 · superficie #333333 · testo #E6E6E6 · tenue #A8A8A8 · azione (ciano chiaro) #6CC4EE · margine #444444 · osservazione #767676 · crocini #F2F2F2 · problema #FF7AC6
+   Impaginazione: come B (ora a margine, fumetto di Marco, immagini grandi, fascicolo a tutto schermo). */
+.variante-d {
+  --fondo: #262626; --testo: #E6E6E6; --tenue: #A8A8A8; --azione: #6CC4EE; --su-azione: #1C1C1C;
+  --osservazione: #767676; --osservazione-zoom: #6B6B6B; --crocino: #F2F2F2; --problema: #FF7AC6; --margine: #444444; --bolla: #333333; --bordo-campo: #8C8C8C;
+  --ora: 5.5rem;
+  font-family: "Atkinson Hyperlegible Next", system-ui, sans-serif; font-size: 16px;
+  color-scheme: dark;
+}
+.variante-d .testata { padding: .8rem 1.5rem .8rem calc(var(--ora) + 1.5rem); border-bottom: 1px solid var(--margine); }
+.variante-d .marchio { font-family: "Literata", serif; font-style: italic; font-weight: 500; font-size: 1.6rem; color: #FFFFFF; }
+.variante-d .comando { border: 0; background: none; padding: .4rem .7rem; color: var(--testo); }
+.variante-d .comando:hover { background: var(--bolla); border-radius: 4px; }
+.variante-d .conversazione { padding: 1rem 1.5rem 2rem 0;
+  background: linear-gradient(var(--margine), var(--margine)) calc(var(--ora) + .75rem) 0 / 1px 100% no-repeat; }
+.variante-d .giorno { margin: .25rem 0 1.5rem; padding-left: calc(var(--ora) + 1.5rem); font-family: "Literata", serif; font-style: italic; color: var(--tenue); }
+.variante-d .msg { display: grid; grid-template-columns: var(--ora) minmax(0, 70ch); column-gap: 1.5rem; margin-bottom: 1.4rem; }
+.variante-d .msg > :not(.chi) { grid-column: 2; }
+.variante-d .chi { grid-column: 1; grid-row: 1 / span 4; margin: .15rem 0 0; text-align: right; font-size: .82rem; color: var(--tenue); display: flex; flex-direction: column; }
+.variante-d .chi time { font-variant-numeric: tabular-nums; }
+.variante-d .chi .nome { font-weight: 700; color: var(--testo); }
+.variante-d .lucy .testo { font-family: "Literata", serif; font-size: 1.0625rem; line-height: 1.62; }
+.variante-d .lucy ul { padding-left: 1.2rem; }
+.variante-d .lucy li { margin-bottom: .35rem; }
+.variante-d .lucy .file { font-family: "Atkinson Hyperlegible Next", sans-serif; font-weight: 700; font-size: .95rem; }
+.variante-d .operatore .testo { justify-self: start; max-width: 56ch; background: var(--bolla); padding: .7rem 1rem .1rem; border-radius: 12px 12px 12px 3px; line-height: 1.5; }
+.variante-d .allegato .peso { margin-left: .5rem; color: var(--tenue); }
+.variante-d .fascicolo-link { border: 1px solid var(--margine); background: var(--bolla); border-radius: 4px; padding: .35rem .7rem; color: var(--azione); font-family: "Atkinson Hyperlegible Next", sans-serif; font-weight: 700; }
+.variante-d .rapide { display: flex; flex-wrap: wrap; gap: .5rem; }
+.variante-d .rapida { border: 0; background: transparent; color: var(--azione); box-shadow: inset 0 0 0 1px var(--azione); padding: .5rem 1rem; border-radius: 999px; font-weight: 700; }
+.variante-d .rapida:hover { background: var(--azione); color: var(--su-azione); }
+.variante-d .prova { flex-direction: column; align-items: flex-start; margin: .4rem 0 1rem; }
+.variante-d .prova-immagine { padding: 40px; }
+.variante-d .prova-immagine .crocini { inset: 24px; }
+.variante-d .prova-immagine img { max-height: 420px; }
+.variante-d .misure { flex-direction: row; flex-wrap: wrap; gap: .25rem 1.25rem; font-size: .95rem; }
+.variante-d .misura:first-child strong { color: var(--problema); }
+.variante-d .fonte { color: var(--tenue); }
+.variante-d .scrivi { padding: .8rem 1.5rem 1.1rem calc(var(--ora) + 1.5rem); background: var(--fondo); border-top: 1px solid var(--margine); }
+.variante-d .campo textarea { border: 1px solid var(--bordo-campo); border-radius: 22px; padding: .7rem 1.1rem; background: var(--bolla); }
+.variante-d .allega { border: 0; background: none; font-size: 1.2rem; padding: .5rem; }
+.variante-d .invia { border: 0; background: var(--azione); color: var(--su-azione); border-radius: 22px; padding: .7rem 1.3rem; font-weight: 700; }
+
+/* fascicolo a tutto schermo */
+.variante-d .fascicolo { position: fixed; inset: 0; z-index: 10; overflow-y: auto; background: var(--fondo); padding: 2rem max(1.5rem, calc((100vw - 72ch) / 2)) 3rem; }
+.variante-d .fascicolo-testa { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-direction: row-reverse; }
+.variante-d .fascicolo h2 { margin: 0; font-family: "Literata", serif; font-size: 2.4rem; font-weight: 500; font-style: italic; }
+.variante-d .fascicolo h3 { margin: 2rem 0 .6rem; font-size: 1.05rem; }
+.variante-d .fascicolo-sotto, .variante-d .chi-ha-lavorato, .variante-d .vuoto { color: var(--tenue); }
+.variante-d .esito { font-family: "Literata", serif; font-size: 1.35rem; }
+.variante-d .schede, .variante-d .scarica { list-style: none; padding: 0; margin: 0; }
+.variante-d .scheda { display: grid; grid-template-columns: 1fr 220px; gap: .5rem 1.5rem; padding: 1rem 0; border-top: 1px solid var(--margine); }
+.variante-d .scheda .file { grid-column: 1; margin: 0; font-weight: 700; }
+.variante-d .scheda .problemi { grid-column: 1; margin: 0; padding-left: 1.1rem; }
+.variante-d .scheda .miniatura { grid-column: 2; grid-row: 1 / span 2; }
+.variante-d .stato { display: block; color: var(--tenue); font-size: .88rem; }
+.variante-d .scarica a { color: var(--azione); }
+.variante-d .chiudi { border: 0; background: var(--azione); color: var(--su-azione); border-radius: 22px; padding: .55rem 1.1rem; font-weight: 700; }
+
+.variante-d .rilascio { background: rgba(38, 38, 38, .94); }
+.variante-d .rilascio p { margin: 0; font-family: "Literata", serif; font-style: italic; font-size: 2.4rem; color: var(--azione); padding: 4rem; border: 2px dashed var(--azione); border-radius: 24px; }
+.variante-d .zoom { --crocino: #FFFFFF; }
+.variante-d .zoom-misure { color: #FFFFFF; margin: 0; }
+.variante-d .lucy .testo { font-weight: 380; line-height: 1.66; }
+.variante-d .lucy .file { color: #FFFFFF; }
+.variante-d .fascicolo h2, .variante-d .esito { color: #FFFFFF; }

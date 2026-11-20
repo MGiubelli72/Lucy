@@ -1,0 +1,155 @@
+<header class="testata">
+  <h1 class="marchio">Lucy</h1>
+  <nav class="comandi" aria-label="Comandi">
+    <button type="button" class="comando" data-azione="cerca">Cerca</button>
+    <button type="button" class="comando" data-azione="fascicoli">Fascicoli</button>
+    <button type="button" class="comando utente" aria-haspopup="menu">Marco</button>
+  </nav>
+</header>
+
+<main class="conversazione" id="conversazione" aria-live="polite">
+  <p class="giorno"><span>martedì 17 novembre</span></p>
+
+  <article class="msg lucy">
+    <p class="chi"><span class="nome">Lucy</span> <time>9:02</time></p>
+    <div class="testo"><p>Buongiorno Marco, cosa facciamo oggi?</p></div>
+  </article>
+
+  <article class="msg operatore">
+    <p class="chi"><span class="nome">Marco</span> <time>9:03</time></p>
+    <div class="testo">
+      <p>Ciao Lucy, ti allego la cartella Rugiada da controllare con il profilo Grande formato.</p>
+      <p class="allegato"><span class="icona" aria-hidden="true">🗂</span> Cartella Rugiada <span class="peso">12 file, 1,4 GB</span></p>
+    </div>
+  </article>
+
+  <article class="msg lucy">
+    <p class="chi"><span class="nome">Lucy</span> <time>9:07</time></p>
+    <div class="testo">
+      <p>Ho controllato i 12 file della cartella Rugiada.</p>
+      <ul>
+        <li>10 sono a posto.</li>
+        <li><strong class="file">P04_AML_Rugiada_700ML_60x90_Plancia_483x330_R21.pdf</strong> ha due cose da sistemare: 42 testi in nero di registro e un logo a 96 ppi, che al formato finale si vedrà sgranato.</li>
+        <li><strong class="file">P02_FCC26_Menu_Disco45_Ø175_Plancia_700x500_R6_Fronte_PRINT.pdf</strong> non ha il tracciato di taglio: se va scontornato serve il file con il CutContour.</li>
+      </ul>
+      <p><button type="button" class="fascicolo-link" data-apri="fascicolo"><span aria-hidden="true">📁</span> Rugiada</button></p>
+    </div>
+    <button type="button" class="segnala" aria-label="Segnala un problema con questa risposta">👎</button>
+  </article>
+
+  <article class="msg operatore">
+    <p class="chi"><span class="nome">Marco</span> <time>9:08</time></p>
+    <div class="testo"><p>mi fai l'elenco dei file?</p></div>
+  </article>
+
+  <article class="msg lucy">
+    <p class="chi"><span class="nome">Lucy</span> <time>9:08</time></p>
+    <div class="testo">
+      <p>Certo, eccoli in ordine:</p>
+      <ol class="elenco-file">
+        <li><span class="file">P01_AML_Rugiada_500ML_60x90_Plancia_483x330_R4.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P02_FCC26_Menu_Disco45_Ø175_Plancia_700x500_R6_Fronte_PRINT.pdf</span> <span class="esito-file da-sistemare">manca il tracciato di taglio</span></li>
+        <li><span class="file">P03_AML_Rugiada_700ML_Retro_Plancia_483x330_R2.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P04_AML_Rugiada_700ML_60x90_Plancia_483x330_R21.pdf</span> <span class="esito-file da-sistemare">nero di registro e logo a 96 ppi</span></li>
+        <li><span class="file">P05_AML_Rugiada_Collarino_Plancia_483x330_R3.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P06_AML_Rugiada_Gift-box_Fustella_620x410_R5.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P07_AML_Rugiada_Espositore_Banco_700x1000_R2.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P08_AML_Rugiada_Cartolina_A6_Fronte-Retro_R1.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P09_AML_Rugiada_Vetrofania_Ø300_R2.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P10_AML_Rugiada_Roll-up_850x2000_R3.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P11_AML_Rugiada_Adesivo_Tappo_Ø38_Plancia_R6.pdf</span> <span class="esito-file">a posto</span></li>
+        <li><span class="file">P12_AML_Rugiada_Cartellino_Prezzo_100x70_R1.pdf</span> <span class="esito-file">a posto</span></li>
+      </ol>
+    </div>
+  </article>
+
+  <article class="msg lucy">
+    <p class="chi"><span class="nome">Lucy</span> <time>9:08</time></p>
+    <div class="testo">
+      <p>Ho trovato 42 testi in nero di registro, quattro inchiostri al 100%. Devo portarli a nero pieno?</p>
+    </div>
+    <div class="rapide" role="group" aria-label="Risposte rapide">
+      <button type="button" class="rapida">Sì, convertili</button>
+      <button type="button" class="rapida">No</button>
+      <button type="button" class="rapida">Fammi vedere prima</button>
+    </div>
+  </article>
+
+  <article class="msg operatore">
+    <p class="chi"><span class="nome">Marco</span> <time>9:09</time></p>
+    <div class="testo"><p>fammi vedere il logo a bassa risoluzione</p></div>
+  </article>
+
+  <article class="msg lucy">
+    <p class="chi"><span class="nome">Lucy</span> <time>9:09</time></p>
+    <div class="testo"><p>Eccolo, in basso a destra a pagina 1.</p></div>
+    <figure class="prova">
+      <button type="button" class="prova-immagine" data-apri="zoom" aria-label="Ingrandisci il logo">
+        <span class="crocini" aria-hidden="true"></span>
+        <img src="immagini/logo-96ppi.png" alt="Logo Rugiada sgranato, ritagliato dalla pagina 1 di P04" width="426" height="621">
+      </button>
+      <figcaption class="misure">
+        <span class="misura"><strong>96 ppi</strong> effettivi</span>
+        <span class="misura">minimo richiesto <strong>150 ppi</strong></span>
+        <span class="fonte">P04, pagina 1</span>
+      </figcaption>
+    </figure>
+    <div class="testo"><p>Hai un originale migliore o lo segnalo al cliente?</p></div>
+  </article>
+</main>
+
+<form class="scrivi" onsubmit="return false">
+  <button type="button" class="allega" aria-label="Allega file o cartelle">📎</button>
+  <label class="campo">
+    <span class="visually-hidden">Messaggio per Lucy</span>
+    <textarea rows="1" placeholder="Scrivi a Lucy, o trascina qui file e cartelle"></textarea>
+  </label>
+  <button type="submit" class="invia">Invia</button>
+</form>
+
+<aside class="fascicolo" id="fascicolo" aria-label="Fascicolo Rugiada" tabindex="-1">
+  <header class="fascicolo-testa">
+    <h2>Rugiada</h2>
+    <button type="button" class="chiudi" data-chiudi>Torna alla conversazione</button>
+  </header>
+  <p class="fascicolo-sotto">Consegna di Marco, martedì 17 novembre alle 9:03. Profilo Grande formato, 12 file.</p>
+  <p class="esito"><strong>10</strong> a posto, <strong>2</strong> da sistemare</p>
+  <h3>Da sistemare</h3>
+  <ul class="schede">
+    <li class="scheda">
+      <p class="file">P04_AML_Rugiada_700ML_60x90_Plancia_483x330_R21.pdf</p>
+      <ul class="problemi">
+        <li>Nero di registro su 42 testi <span class="stato">in attesa di risposta</span></li>
+        <li>Logo a 96 ppi <span class="stato">in attesa di risposta</span></li>
+      </ul>
+      <img class="miniatura" src="immagini/pagina-p04.png" alt="Pagina 1 di P04" width="1600" height="1094">
+    </li>
+    <li class="scheda">
+      <p class="file">P02_FCC26_Menu_Disco45_Ø175_Plancia_700x500_R6_Fronte_PRINT.pdf</p>
+      <ul class="problemi">
+        <li>Tracciato di taglio mancante <span class="stato">da chiedere al cliente</span></li>
+      </ul>
+    </li>
+  </ul>
+  <h3>Correzioni</h3>
+  <p class="vuoto">Nessuna correzione ancora.</p>
+  <h3>Report</h3>
+  <ul class="scarica">
+    <li><a href="#">Rugiada_report.pdf</a></li>
+    <li><a href="#">Rugiada_annotato.pdf</a></li>
+  </ul>
+  <p class="chi-ha-lavorato">Ci ha lavorato Marco.</p>
+</aside>
+
+<div class="rilascio" aria-hidden="true">
+  <p>Rilascia per darli a Lucy</p>
+</div>
+
+<div class="zoom" role="dialog" aria-modal="true" aria-label="Logo ingrandito" tabindex="-1">
+  <button type="button" class="chiudi" data-chiudi>Chiudi</button>
+  <figure class="prova grande">
+    <span class="crocini" aria-hidden="true"></span>
+    <img src="immagini/logo-96ppi.png" alt="Logo Rugiada sgranato, ingrandito" width="426" height="621">
+  </figure>
+  <p class="zoom-misure">96 ppi effettivi, minimo richiesto 150 ppi. P04, pagina 1.</p>
+</div>

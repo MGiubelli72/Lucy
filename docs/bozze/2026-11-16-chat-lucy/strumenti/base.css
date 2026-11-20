@@ -1,0 +1,54 @@
+/* Struttura comune a tutte le varianti: stati, crocini, accessibilità. I colori vengono dalle variabili della variante. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body { height: 100vh; height: 100dvh; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--fondo); color: var(--testo); }
+:focus-visible { outline: 3px solid var(--azione); outline-offset: 2px; }
+.testata { display: flex; align-items: center; justify-content: space-between; }
+.marchio { margin: 0; }
+.comandi { display: flex; gap: .25rem; }
+.comando, .chiudi, .invia, .allega, .rapida, .fascicolo-link, .segnala { cursor: pointer; }
+.conversazione { overflow-y: auto; }
+.msg { position: relative; }
+.msg .testo p, .msg ul { margin: 0 0 .6em; }
+.file { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.segnala { position: absolute; top: 0; right: 0; opacity: 0; border: 0; background: none; font-size: .9rem; }
+.msg:hover .segnala, .segnala:focus-visible { opacity: 1; }
+.scrivi { display: flex; align-items: flex-end; gap: .5rem; }
+.campo { flex: 0 1 46rem; }
+.campo textarea { width: 100%; resize: none; }
+
+/* immagini come bozze di stampa: intorno grigio neutro e crocini di taglio */
+.prova { margin: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem 1.5rem; }
+.prova-immagine { position: relative; display: block; padding: 28px; border: 0; background: var(--osservazione); cursor: zoom-in; }
+.prova-immagine img { position: relative; width: auto; max-height: 300px; image-rendering: pixelated; }
+.crocini { position: absolute; inset: 12px; pointer-events: none;
+  --l: 12px; --o: 16px;
+  background:
+    linear-gradient(var(--crocino), var(--crocino)) left 0 top var(--o) / var(--l) 1px no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) left var(--o) top 0 / 1px var(--l) no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) right 0 top var(--o) / var(--l) 1px no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) right var(--o) top 0 / 1px var(--l) no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) left 0 bottom var(--o) / var(--l) 1px no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) left var(--o) bottom 0 / 1px var(--l) no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) right 0 bottom var(--o) / var(--l) 1px no-repeat,
+    linear-gradient(var(--crocino), var(--crocino)) right var(--o) bottom 0 / 1px var(--l) no-repeat;
+}
+.misure { display: flex; flex-direction: column; gap: .2rem; font-variant-numeric: tabular-nums; }
+
+/* stati */
+.fascicolo, .rilascio, .zoom { display: none; }
+body[data-stato="fascicolo"] .fascicolo { display: block; }
+body[data-stato="rilascio"] .rilascio { display: grid; }
+body[data-stato="zoom"] .zoom { display: grid; }
+.rilascio { position: fixed; inset: 0; place-items: center; z-index: 20; }
+.zoom { position: fixed; inset: 0; z-index: 30; place-items: center; align-content: center; gap: 1rem; background: var(--osservazione-zoom); }
+.zoom .chiudi { position: absolute; top: 1rem; right: 1rem; }
+.prova.grande { position: relative; display: block; padding: 40px; }
+.prova.grande .crocini { inset: 24px; }
+.prova.grande img { max-height: 70vh; width: auto; image-rendering: pixelated; }
+.fascicolo .miniatura { max-width: 100%; height: auto; background: var(--osservazione); padding: 8px; }
+.fascicolo:focus, .zoom:focus { outline: none; }
+.campo textarea::placeholder { color: var(--tenue); opacity: 1; }
+.elenco-file { padding-left: 1.6rem; }
+.elenco-file li { margin-bottom: .3rem; }
+.esito-file { white-space: nowrap; color: var(--tenue); font-size: .92em; }
+.esito-file.da-sistemare { color: var(--testo); font-weight: 600; }

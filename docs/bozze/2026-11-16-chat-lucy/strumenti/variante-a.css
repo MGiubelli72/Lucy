@@ -1,0 +1,66 @@
+/* VARIANTE A — Banco di prestampa
+   Colori: carta #F2F2F2 · inchiostro #222222 · tenue #595959 · azione (ciano) #00658F · osservazione N6 #8A8A8A · problema (magenta) #B8006E · filetto #CFCFCF
+   Caratteri: Literata = voce di Lucy; Atkinson Hyperlegible Next = Marco, interfaccia, misure (cifre tabellari).
+   Impaginazione: niente fumetti; Lucy a filo della colonna, Marco rientrato con un filetto ciano; fascicolo in un pannello a destra che restringe la conversazione.
+   Diversa da B e C: chiara e asciutta come un tavolo di lavoro; l'unico ornamento sono i crocini sulle immagini.
+   Rilettura contro i "da evitare": niente crema/terracotta (carta neutra R=G=B), niente card con ombra, nessuna etichetta maiuscola. */
+.variante-a {
+  --fondo: #F2F2F2; --testo: #222222; --tenue: #595959; --azione: #00658F; --su-azione: #FFFFFF;
+  --osservazione: #8A8A8A; --osservazione-zoom: #767676; --crocino: #222222; --problema: #B8006E; --filetto: #CFCFCF; --bordo-campo: #767676;
+  --rientro: clamp(1rem, 6vw, 6rem);
+  font-family: "Atkinson Hyperlegible Next", system-ui, sans-serif; font-size: 16px;
+}
+.variante-a .testata { padding: .9rem var(--rientro); border-bottom: 1px solid var(--filetto); }
+.variante-a .marchio { font-family: "Literata", serif; font-weight: 600; font-size: 1.5rem; letter-spacing: .01em; }
+.variante-a .comando { border: 0; background: none; padding: .4rem .7rem; color: var(--testo); }
+.variante-a .comando:hover { text-decoration: underline; text-underline-offset: .25em; }
+.variante-a .conversazione { padding: 1.5rem var(--rientro) 2rem; }
+.variante-a .conversazione > * { max-width: 70ch; }
+.variante-a .giorno { margin: .5rem 0 1.75rem; color: var(--tenue); font-size: .9rem; display: flex; align-items: center; gap: 1rem; }
+.variante-a .giorno::after { content: ""; flex: 1; height: 1px; background: var(--filetto); }
+.variante-a .msg { margin-bottom: 1.75rem; }
+.variante-a .chi { margin: 0 0 .3rem; font-size: .85rem; color: var(--tenue); }
+.variante-a .chi .nome { font-weight: 700; color: var(--testo); margin-right: .4rem; }
+.variante-a .lucy .testo { font-family: "Literata", serif; font-size: 1.0625rem; line-height: 1.62; }
+.variante-a .lucy ul { padding-left: 1.2rem; }
+.variante-a .lucy li { margin-bottom: .35rem; }
+.variante-a .lucy .file { font-family: "Atkinson Hyperlegible Next", sans-serif; font-weight: 700; font-size: .95rem; }
+.variante-a .operatore { margin-left: 10ch; max-width: 56ch; border-left: 3px solid var(--azione); padding-left: 1rem; line-height: 1.5; }
+.variante-a .allegato { color: var(--tenue); }
+.variante-a .allegato .peso { margin-left: .5rem; font-variant-numeric: tabular-nums; }
+.variante-a .fascicolo-link { border: 0; background: none; padding: 0; color: var(--azione); font-family: "Atkinson Hyperlegible Next", sans-serif; font-weight: 700; text-decoration: underline; text-underline-offset: .25em; }
+.variante-a .rapide { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .25rem; }
+.variante-a .rapida { border: 1px solid var(--azione); background: transparent; color: var(--azione); padding: .45rem .9rem; border-radius: 3px; }
+.variante-a .rapida:hover { background: var(--azione); color: var(--su-azione); }
+.variante-a .prova { margin: .5rem 0 1rem; }
+.variante-a .misure { font-size: .95rem; }
+.variante-a .misura strong { font-weight: 700; }
+.variante-a .misura:first-child strong { color: var(--problema); }
+.variante-a .fonte { color: var(--tenue); font-size: .85rem; }
+.variante-a .scrivi { padding: .9rem var(--rientro) 1.2rem; border-top: 1px solid var(--filetto); }
+.variante-a .scrivi > * { }
+.variante-a .campo textarea { border: 1px solid var(--bordo-campo); border-radius: 3px; padding: .65rem .8rem; background: #FFFFFF; max-width: none; }
+.variante-a .allega { border: 1px solid var(--bordo-campo); background: #FFFFFF; border-radius: 3px; padding: .55rem .7rem; }
+.variante-a .invia { border: 0; background: var(--azione); color: var(--su-azione); border-radius: 3px; padding: .65rem 1.2rem; font-weight: 700; }
+
+/* fascicolo: pannello a destra, la conversazione si restringe */
+body.variante-a[data-stato="fascicolo"] { padding-right: min(440px, 45vw); }
+.variante-a .fascicolo { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 45vw); overflow-y: auto; background: #FFFFFF; border-left: 1px solid var(--filetto); padding: 1.25rem 1.5rem 2rem; }
+.variante-a .fascicolo-testa { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.variante-a .fascicolo h2 { margin: 0; font-family: "Literata", serif; font-size: 1.6rem; font-weight: 600; }
+.variante-a .fascicolo h3 { margin: 1.5rem 0 .5rem; font-size: 1rem; }
+.variante-a .fascicolo-sotto, .variante-a .chi-ha-lavorato, .variante-a .vuoto { color: var(--tenue); font-size: .92rem; }
+.variante-a .esito { font-size: 1.1rem; }
+.variante-a .esito strong { font-variant-numeric: tabular-nums; }
+.variante-a .schede, .variante-a .scarica { list-style: none; padding: 0; margin: 0; }
+.variante-a .scheda { padding: .75rem 0; border-top: 1px solid var(--filetto); }
+.variante-a .scheda .file { margin: 0 0 .4rem; font-weight: 700; font-size: .92rem; }
+.variante-a .problemi { margin: 0 0 .6rem; padding-left: 1.1rem; }
+.variante-a .stato { color: var(--tenue); font-size: .88rem; margin-left: .3rem; }
+.variante-a .scarica a { color: var(--azione); }
+.variante-a .chiudi { border: 1px solid var(--bordo-campo); background: #FFFFFF; border-radius: 3px; padding: .4rem .7rem; }
+
+.variante-a .rilascio { background: rgba(242, 242, 242, .94); }
+.variante-a .rilascio p { margin: 0; padding: 3rem 4rem; border: 2px dashed var(--azione); font-family: "Literata", serif; font-size: 2rem; color: var(--testo); }
+.variante-a .zoom-misure { color: #FFFFFF; margin: 0; }
+.variante-a .zoom { --crocino: #FFFFFF; }

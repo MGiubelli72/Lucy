@@ -7,7 +7,10 @@ Gli strumenti accettano solo nomi di file del fascicolo, mai percorsi.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
+
+import preflight
 
 from preflight.azioni.base import AzioneError
 from preflight.azioni.esecutore import applica
@@ -30,6 +33,9 @@ NOMI_STRUMENTI: tuple[str, ...] = (
     "mostra_pagina",
     "mostra_prima_dopo",
 )
+
+# ricette del motore installato (dipendenza a percorso, editable); LUCY_RICETTE la sostituisce
+RICETTE_PREDEFINITE = Path(os.environ.get("LUCY_RICETTE") or Path(preflight.__file__).parents[2] / "ricette")
 
 
 class StrumentoError(Exception):

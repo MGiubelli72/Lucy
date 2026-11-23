@@ -124,12 +124,16 @@ async def test_strumento_sincrono_in_thread(fascicolo, ricette):
 
 
 def test_persona_vincoli():
-    assert PERSONA_VERSIONE == "1"
+    assert PERSONA_VERSIONE == "2"
     testo = PERSONA.lower()
     for frase in ("le misure vengono solo dagli strumenti", "non lo so", "solo su richiesta",
-                  "nessuna eccezione", "sì esplicito", "chiediglielo"):
+                  "nessuna eccezione", "sì esplicito", "chiediglielo",
+                  # v2: errori visti con qwen3.5-9b nel primo giro della batteria
+                  "esistono solo le correzioni elencate", "non sceglierlo tu",
+                  "il formato finito serve solo ad analizzare", "non ricavare niente dal nome",
+                  "nemmeno quando descrivi", "non analizzare il file", "trimbox = box di"):
         assert frase in testo, frase
-    assert len(PERSONA.splitlines()) <= 60
+    assert len(PERSONA.splitlines()) <= 80
 
 
 def test_config_da_ambiente(monkeypatch):

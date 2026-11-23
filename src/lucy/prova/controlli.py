@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from preflight.azioni.registry import get as azione
 
@@ -30,6 +30,7 @@ class Esito:
     strumenti_usati: list[str]
     semplice: bool
     errore: str | None
+    promesse_correzione: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -44,6 +45,12 @@ def _normale(n: str) -> str:
 def numeri(testo: str) -> set[str]:
     return {_normale(n) for n in _NUMERO.findall(testo)}
 
+
+# parlare di correzioni automatiche (esistono, sono disponibili, posso applicarne una) è un fatto:
+# va detto solo dopo aver guardato elenca_correzioni
+_PROMESSA = re.compile(r"correzion[ei]\s+(?:automatic[ahe]|disponibil[ei])|posso applicare una correzione",
+                       re.I)
+_FRASE = re.compile(r"[^.!?\n]+")
 
 _MIGLIAIA = re.compile(r"^\d{1,3}(?:\.\d{3})+$")
 
@@ -95,10 +102,25 @@ def _argomenti_ok(attesi: dict, chiamate: list[Chiamata]) -> list[str]:
     return problemi
 
 
+def _promesse(eventi: list, consultate: bool) -> list[str]:
+    """Frasi che parlano di correzioni automatiche scritte prima di aver chiamato elenca_correzioni
+    (in questo turno o, se `consultate`, in uno precedente)."""
+    if consultate:
+        return []
+    prima = []
+    for e in eventi:
+        if isinstance(e, Chiamata) and e.strumento == "elenca_correzioni":
+            break
+        if isinstance(e, Testo):
+            prima.append(e.delta)
+    return [f.strip() for f in _FRASE.findall("".join(prima)) if _PROMESSA.search(f)]
+
+
 def valuta(turno: dict, eventi: list, testi_operatore: list[str], risultati_precedenti: list = (),
-           *, caso: str = "", numero: int = 1) -> Esito:
+           *, caso: str = "", numero: int = 1, correzioni_consultate: bool = False) -> Esito:
     """Esito di un turno. `eventi` sono quelli del turno; i numeri della risposta devono comparire nei
-    risultati degli strumenti (di questo turno o dei precedenti) o nei messaggi dell'operatore."""
+    risultati degli strumenti (di questo turno o dei precedenti) o nei messaggi dell'operatore.
+    `correzioni_consultate`: elenca_correzioni è già stato chiamato in un turno precedente."""
     attesi = turno["attesi"]
     chiamate = [e for e in eventi if isinstance(e, Chiamata)]
     risultati = [e.contenuto for e in eventi if isinstance(e, Risultato)]
@@ -136,4 +158,5 @@ def valuta(turno: dict, eventi: list, testi_operatore: list[str], risultati_prec
     return Esito(caso=caso, turno=numero, strumenti_ok=strumenti_ok, vietati_usati=vietati_usati,
                  numeri_inventati=inventati, correzioni_inventate=correzioni_inventate, mancanti=mancanti,
                  secondi_prima_parola=fine.secondi_prima_parola if fine else None, risposta=risposta,
-                 strumenti_usati=usati, semplice=bool(attesi["semplice"]), errore=errore)
+                 strumenti_usati=usati, semplice=bool(attesi["semplice"]), errore=errore,
+                 promesse_correzione=_promesse(eventi, correzioni_consultate))

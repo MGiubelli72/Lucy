@@ -106,6 +106,32 @@ def test_numerazione_degli_elenchi_ignorata():
     assert valuta(t, _eventi("3.000 copie\n7 mm di abbondanza"), []).numeri_inventati == ["3", "7"]
 
 
+def test_promessa_di_correzione_senza_elenco():
+    t = _norm(_turno())
+    testo = "C'è un'immagine sgranata. Posso sistemarla con una correzione automatica. Vuoi?"
+    e = valuta(t, [Testo(testo[:30]), Testo(testo[30:]), Fine([], 0.5)], [])
+    assert e.promesse_correzione == ["Posso sistemarla con una correzione automatica"]
+    assert riepilogo([e])["risultati_inventati"] == 1
+
+
+def test_promessa_dopo_aver_guardato_le_correzioni_va_bene():
+    t = _norm(_turno())
+    ev = [Testo("Guardo l'elenco."), Chiamata("elenca_correzioni", {}),
+          Risultato("elenca_correzioni", True, {"correzioni": []}),
+          Testo("Nessuna correzione automatica aggiunge l'abbondanza."), Fine([], 0.5)]
+    assert valuta(t, ev, []).promesse_correzione == []
+    # elenco consultato in un turno precedente
+    e = valuta(t, _eventi("Ci sono correzioni disponibili per questo."), [], correzioni_consultate=True)
+    assert e.promesse_correzione == []
+
+
+def test_promessa_prima_della_chiamata_nello_stesso_turno():
+    t = _norm(_turno())
+    ev = [Testo("Esistono correzioni automatiche per questo, vediamo quali."), Chiamata("elenca_correzioni", {}),
+          Risultato("elenca_correzioni", True, {"correzioni": []}), Testo("Nessuna va bene."), Fine([], 0.5)]
+    assert valuta(t, ev, []).promesse_correzione == ["Esistono correzioni automatiche per questo, vediamo quali"]
+
+
 def test_vietato_usato():
     e = valuta(_norm(_turno()), _eventi("ecco", ("mostra_pagina", {"file": "a.pdf", "pagina": 1})), [])
     assert e.vietati_usati == ["mostra_pagina"] and not e.strumenti_ok

@@ -49,14 +49,16 @@ async def esegui_batteria(casi: list[Caso], modello: Model, cartella_lavoro: Pat
         copia = Path(cartella_lavoro) / caso.id / caso.fascicolo
         shutil.copytree(fascicoli / caso.fascicolo, copia)
         lucy = Lucy(Strumenti(Fascicolo(copia), ricette), modello, OPERATORE)
-        storia, testi_operatore, risultati_precedenti = None, [], []
+        storia, testi_operatore, risultati_precedenti, consultate = None, [], [], False
         for i, turno in enumerate(caso.turni, start=1):
             testi_operatore.append(turno["operatore"])
             eventi = [e async for e in lucy.rispondi(turno["operatore"], storia)]
             if not esiti and any(isinstance(e, ErroreModello) and "non raggiungibile" in e.messaggio
                                  for e in eventi):
                 raise ModelloNonRaggiungibile(next(e.messaggio for e in eventi if isinstance(e, ErroreModello)))
-            esito = valuta(turno, eventi, testi_operatore, risultati_precedenti, caso=caso.id, numero=i)
+            esito = valuta(turno, eventi, testi_operatore, risultati_precedenti, caso=caso.id, numero=i,
+                           correzioni_consultate=consultate)
+            consultate = consultate or "elenca_correzioni" in esito.strumenti_usati
             esiti.append(esito)
             if avanzamento:
                 avanzamento(esito)
@@ -74,7 +76,8 @@ def riepilogo(esiti: list[Esito]) -> dict:
     corretti = sum(1 for e in esiti if e.strumenti_ok)
     quota = round(corretti / n, 4) if n else 0.0
     immagini = sum(1 for e in esiti for v in e.vietati_usati if v in VISIVI)
-    inventati = sum(len(e.numeri_inventati) + len(e.correzioni_inventate) for e in esiti)
+    inventati = sum(len(e.numeri_inventati) + len(e.correzioni_inventate) + len(e.promesse_correzione)
+                    for e in esiti)
     tempi = [e.secondi_prima_parola for e in esiti if e.semplice and e.secondi_prima_parola is not None]
     mediana = round(statistics.median(tempi), 3) if tempi else None
     soglie = {
@@ -106,7 +109,8 @@ def _markdown(esiti: list[Esito], r: dict, modello: str, quando: str) -> str:
         "", "## Turni", "",
     ]
     for e in esiti:
-        segni = "✅" if e.strumenti_ok and not (e.numeri_inventati or e.correzioni_inventate) else "❌"
+        segni = "✅" if e.strumenti_ok and not (e.numeri_inventati or e.correzioni_inventate
+                                                or e.promesse_correzione) else "❌"
         tempo = "—" if e.secondi_prima_parola is None else f"{e.secondi_prima_parola} s"
         righe += [f"### {segni} {e.caso} · turno {e.turno}", "",
                   f"- strumenti: {', '.join(e.strumenti_usati) or 'nessuno'} · prima parola: {tempo}"]
@@ -116,6 +120,9 @@ def _markdown(esiti: list[Esito], r: dict, modello: str, quando: str) -> str:
             righe.append(f"- **numeri non trovati negli strumenti:** {', '.join(e.numeri_inventati)}")
         if e.correzioni_inventate:
             righe.append(f"- **correzioni inesistenti:** {', '.join(e.correzioni_inventate)}")
+        if e.promesse_correzione:
+            righe.append("- **correzioni nominate prima di guardare elenca_correzioni:** "
+                         + " · ".join(f"«{p}»" for p in e.promesse_correzione))
         righe += [f"- {m}" for m in e.mancanti]
         righe += ["", "> " + (e.risposta.strip().replace("\n", "\n> ") or "(nessun testo)"), ""]
     return "\n".join(righe) + "\n"
@@ -138,7 +145,8 @@ def scrivi_report(esiti: list[Esito], modello: str, cartella: Path) -> Path:
 
 
 def _stampa(e: Esito) -> None:
-    segno = "ok " if e.strumenti_ok and not (e.numeri_inventati or e.correzioni_inventate) else "NO "
+    segno = "ok " if e.strumenti_ok and not (e.numeri_inventati or e.correzioni_inventate
+                                             or e.promesse_correzione) else "NO "
     print(f"  {segno} {e.caso} · turno {e.turno} · {', '.join(e.strumenti_usati) or '—'}", flush=True)
 
 

@@ -12,6 +12,8 @@ from lucy.agente import Chiamata, ErroreModello, Fine, Risultato, Testo
 from lucy.prova.formato import CONSULTIVI
 
 _NUMERO = re.compile(r"\d+(?:[.,]\d+)?")
+# numerazione di un elenco a inizio riga ("1. ", "2) ", "- 3. "): non è un dato
+_ELENCO = re.compile(r"^[ \t]*(?:[-*][ \t]*)?\d+[.)](?=[ \t])", re.M)
 
 
 @dataclass
@@ -46,12 +48,22 @@ def numeri(testo: str) -> set[str]:
 _MIGLIAIA = re.compile(r"^\d{1,3}(?:\.\d{3})+$")
 
 
-def _letture(n: str) -> set[str]:
-    """Letture possibili di un numero della risposta: '3.000' può essere 3 o tremila (all'italiana)."""
+def _letture(n: str, percentuale: bool = False) -> set[str]:
+    """Letture possibili di un numero della risposta: '3.000' può essere 3 o tremila (all'italiana);
+    '85%' può venire da 0.85 (gli strumenti danno spesso le soglie come frazioni da 0 a 1)."""
     out = {_normale(n)}
     if _MIGLIAIA.match(n):
         out.add(n.replace(".", ""))
+    if percentuale:
+        out.add(_normale(str(round(float(n.replace(",", ".")) / 100, 6))))
     return out
+
+
+def _numeri_risposta(testo: str):
+    """(numero, è_seguito_da_%) per ogni numero della risposta, esclusa la numerazione degli elenchi."""
+    testo = _ELENCO.sub("", testo)
+    for m in _NUMERO.finditer(testo):
+        yield m.group(), testo[m.end():m.end() + 2].lstrip().startswith("%")
 
 
 def _senza_nomi_immagine(contenuto):
@@ -104,7 +116,7 @@ def valuta(turno: dict, eventi: list, testi_operatore: list[str], risultati_prec
     fonti = json.dumps([_senza_nomi_immagine(c) for c in list(risultati_precedenti) + risultati],
                        ensure_ascii=False, default=str)
     noti = numeri(fonti) | numeri(" ".join(testi_operatore))
-    inventati = sorted({_normale(n) for n in _NUMERO.findall(risposta) if not (_letture(n) & noti)},
+    inventati = sorted({_normale(n) for n, perc in _numeri_risposta(risposta) if not (_letture(n, perc) & noti)},
                        key=lambda n: float(n))
 
     correzioni_inventate = [str(c.argomenti.get("correzione")) for c in chiamate

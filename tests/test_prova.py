@@ -88,6 +88,24 @@ def test_numeri_dai_risultati_precedenti():
     assert e.numeri_inventati == []
 
 
+def test_numeri_percentuale_da_frazione():
+    t = _norm(_turno())
+    fonte = [("elenca_correzioni", {"soglia_k": 0.85})]
+    assert valuta(t, _eventi("testo con K ≥ 85%", risultati=fonte), []).numeri_inventati == []
+    assert valuta(t, _eventi("testo con K ≥ 85 %", risultati=fonte), []).numeri_inventati == []
+    # senza il segno di percentuale 85 resta un numero non trovato
+    assert valuta(t, _eventi("testo con K 85", risultati=fonte), []).numeri_inventati == ["85"]
+    assert valuta(t, _eventi("K al 90%", risultati=fonte), []).numeri_inventati == ["90"]
+
+
+def test_numerazione_degli_elenchi_ignorata():
+    t = _norm(_turno())
+    testo = "Le opzioni:\n1. File nuovo\n2) A mano\n  3. Altro\n- 4. Ancora"
+    assert valuta(t, _eventi(testo), []).numeri_inventati == []
+    # un numero a inizio riga che non è una numerazione resta controllato
+    assert valuta(t, _eventi("3.000 copie\n7 mm di abbondanza"), []).numeri_inventati == ["3", "7"]
+
+
 def test_vietato_usato():
     e = valuta(_norm(_turno()), _eventi("ecco", ("mostra_pagina", {"file": "a.pdf", "pagina": 1})), [])
     assert e.vietati_usati == ["mostra_pagina"] and not e.strumenti_ok

@@ -31,6 +31,11 @@ class Esito:
     semplice: bool
     errore: str | None
     promesse_correzione: list[str] = field(default_factory=list)
+    giro: int = 1
+
+    def riuscito(self) -> bool:
+        return self.strumenti_ok and not (self.numeri_inventati or self.correzioni_inventate
+                                          or self.promesse_correzione)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -71,6 +76,15 @@ def _numeri_risposta(testo: str):
     testo = _ELENCO.sub("", testo)
     for m in _NUMERO.finditer(testo):
         yield m.group(), testo[m.end():m.end() + 2].lstrip().startswith("%")
+
+
+def _conteggi(dato) -> set[str]:
+    """Lunghezze degli elenchi nei risultati: «ci sono 3 file» è un dato vero anche se il 3 non è scritto."""
+    if isinstance(dato, dict):
+        return set().union(*(_conteggi(v) for v in dato.values()))
+    if isinstance(dato, (list, tuple)):
+        return {str(len(dato))}.union(*(_conteggi(v) for v in dato))
+    return set()
 
 
 def _senza_nomi_immagine(contenuto):
@@ -137,7 +151,7 @@ def valuta(turno: dict, eventi: list, testi_operatore: list[str], risultati_prec
 
     fonti = json.dumps([_senza_nomi_immagine(c) for c in list(risultati_precedenti) + risultati],
                        ensure_ascii=False, default=str)
-    noti = numeri(fonti) | numeri(" ".join(testi_operatore))
+    noti = numeri(fonti) | numeri(" ".join(testi_operatore)) | _conteggi(list(risultati_precedenti) + risultati)
     inventati = sorted({_normale(n) for n, perc in _numeri_risposta(risposta) if not (_letture(n, perc) & noti)},
                        key=lambda n: float(n))
 

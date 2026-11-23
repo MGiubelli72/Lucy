@@ -132,6 +132,16 @@ def test_promessa_prima_della_chiamata_nello_stesso_turno():
     assert valuta(t, ev, []).promesse_correzione == ["Esistono correzioni automatiche per questo, vediamo quali"]
 
 
+def test_conteggi_degli_elenchi_sono_noti():
+    t = _norm(_turno())
+    fonte = [("elenca_file", {"file": ["P01.pdf", "P04.pdf", "P07.pdf"], "vuoto": []})]
+    assert valuta(t, _eventi("Ci sono 3 file.", risultati=fonte), []).numeri_inventati == []
+    assert valuta(t, _eventi("Ci sono 5 file.", risultati=fonte), []).numeri_inventati == ["5"]
+    # anche negli elenchi annidati e nei turni precedenti
+    e = valuta(t, _eventi("2 problemi"), [], risultati_precedenti=[{"esito": {"problemi": [{"n": 7}, {"n": 8}]}}])
+    assert e.numeri_inventati == []
+
+
 def test_vietato_usato():
     e = valuta(_norm(_turno()), _eventi("ecco", ("mostra_pagina", {"file": "a.pdf", "pagina": 1})), [])
     assert e.vietati_usati == ["mostra_pagina"] and not e.strumenti_ok
@@ -200,6 +210,32 @@ def test_report_tempo_e_inventati():
     assert r["mediana_prima_parola_s"] == 7.0 and r["soglie"]["prima_parola"] == "NON SUPERATA"
     r = riepilogo([_esito(0, correzioni_inventate=["x"])])
     assert r["soglie"]["risultati_inventati"] == "NON SUPERATA"
+
+
+def test_report_ripetizioni(tmp_path):
+    esiti = [_esito(0, giro=1), _esito(0, giro=2, strumenti_ok=False), _esito(0, giro=3),
+             _esito(1, giro=1), _esito(1, giro=2), _esito(1, giro=3, promesse_correzione=["c'è una correzione"])]
+    assert [e.riuscito() for e in esiti] == [True, False, True, True, True, False]
+    testo = scrivi_report(esiti, "m", tmp_path).read_text()
+    assert "3 giri" in testo
+    assert "| c0 | 1 | 2/3 |" in testo and "| c1 | 1 | 2/3 |" in testo
+    assert "giro 2" in testo
+
+
+def test_main_ripeti(monkeypatch, tmp_path):
+    from lucy.prova import esegui
+    chiamate = []
+
+    async def finta(casi, modello, cartella, **kw):
+        chiamate.append(cartella)
+        return [_esito(0)]
+
+    monkeypatch.setattr(esegui, "esegui_batteria", finta)
+    monkeypatch.setattr(esegui, "modello_openai", lambda c: None)
+    codice = esegui.main(["--solo", "saluto", "--ripeti", "3", "--risultati", str(tmp_path)])
+    assert len(chiamate) == 3 and len(set(chiamate)) == 3 and codice == 0
+    dati = json.loads(next(tmp_path.rglob("report.json")).read_text())
+    assert [t["giro"] for t in dati["turni"]] == [1, 2, 3] and dati["ripetizioni"] == 3
 
 
 # --- esecuzione ------------------------------------------------------------------------

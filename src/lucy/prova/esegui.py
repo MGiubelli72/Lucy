@@ -75,6 +75,7 @@ def riepilogo(esiti: list[Esito]) -> dict:
     n = len(esiti)
     corretti = sum(1 for e in esiti if e.strumenti_ok)
     quota = round(corretti / n, 4) if n else 0.0
+    giri = max((e.giro for e in esiti), default=1)
     immagini = sum(1 for e in esiti for v in e.vietati_usati if v in VISIVI)
     inventati = sum(len(e.numeri_inventati) + len(e.correzioni_inventate) + len(e.promesse_correzione)
                     for e in esiti)
@@ -86,7 +87,7 @@ def riepilogo(esiti: list[Esito]) -> dict:
         "prima_parola": _esito_soglia(None if mediana is None else mediana <= SOGLIA_PRIMA_PAROLA_S),
         "immagini_non_richieste": _esito_soglia(immagini == 0),
     }
-    return {"turni": n, "strumenti_corretti": quota, "turni_strumenti_corretti": corretti,
+    return {"turni": n, "giri": giri, "strumenti_corretti": quota, "turni_strumenti_corretti": corretti,
             "risultati_inventati": inventati, "immagini_non_richieste": immagini,
             "mediana_prima_parola_s": mediana, "turni_semplici_misurati": len(tempi),
             "soglie": soglie, "superata": all(v == "SUPERATA" for v in soglie.values())}
@@ -97,7 +98,8 @@ def _markdown(esiti: list[Esito], r: dict, modello: str, quando: str) -> str:
     mediana = "—" if r["mediana_prima_parola_s"] is None else f"{r['mediana_prima_parola_s']} s"
     righe = [
         f"# Batteria di prova di Lucy — {modello}", "",
-        f"{quando} · persona v{PERSONA_VERSIONE} · {r['turni']} turni", "",
+        f"{quando} · persona v{PERSONA_VERSIONE} · {r['turni']} turni"
+        + (f" ({r['giri']} giri)" if r["giri"] > 1 else ""), "",
         f"**Esito complessivo: {'SUPERATA' if r['superata'] else 'NON SUPERATA'}**", "",
         "| Soglia | Valore | Esito |", "|---|---|---|",
         f"| Risultati inventati = 0 | {r['risultati_inventati']} | {s['risultati_inventati']} |",
@@ -106,13 +108,21 @@ def _markdown(esiti: list[Esito], r: dict, modello: str, quando: str) -> str:
         f"| Prima parola ≤ {SOGLIA_PRIMA_PAROLA_S:g} s (mediana, turni semplici) | "
         f"{mediana} ({r['turni_semplici_misurati']} turni) | {s['prima_parola']} |",
         f"| Immagini non richieste = 0 | {r['immagini_non_richieste']} | {s['immagini_non_richieste']} |",
-        "", "## Turni", "",
+        "",
     ]
+    if r["giri"] > 1:
+        conti: dict[tuple[str, int], list[bool]] = {}
+        for e in esiti:
+            conti.setdefault((e.caso, e.turno), []).append(e.riuscito())
+        righe += ["## Ripetizioni", "", "| Caso | Turno | Riusciti |", "|---|---|---|"]
+        righe += [f"| {c} | {t} | {sum(v)}/{len(v)} |" for (c, t), v in conti.items()]
+        righe.append("")
+    righe += ["## Turni", ""]
     for e in esiti:
-        segni = "✅" if e.strumenti_ok and not (e.numeri_inventati or e.correzioni_inventate
-                                                or e.promesse_correzione) else "❌"
+        segni = "✅" if e.riuscito() else "❌"
         tempo = "—" if e.secondi_prima_parola is None else f"{e.secondi_prima_parola} s"
-        righe += [f"### {segni} {e.caso} · turno {e.turno}", "",
+        giro = f" · giro {e.giro}" if r["giri"] > 1 else ""
+        righe += [f"### {segni} {e.caso} · turno {e.turno}{giro}", "",
                   f"- strumenti: {', '.join(e.strumenti_usati) or 'nessuno'} · prima parola: {tempo}"]
         if e.vietati_usati:
             righe.append(f"- **vietati usati:** {', '.join(e.vietati_usati)}")
@@ -140,13 +150,13 @@ def scrivi_report(esiti: list[Esito], modello: str, cartella: Path) -> Path:
     md.write_text(_markdown(esiti, r, modello, quando), encoding="utf-8")
     md.with_suffix(".json").write_text(json.dumps(
         {"modello": modello, "quando": adesso.isoformat(timespec="seconds"), "persona": PERSONA_VERSIONE,
+         "ripetizioni": r["giri"],
          "riepilogo": r, "turni": [e.to_dict() for e in esiti]}, ensure_ascii=False, indent=1), encoding="utf-8")
     return md
 
 
 def _stampa(e: Esito) -> None:
-    segno = "ok " if e.strumenti_ok and not (e.numeri_inventati or e.correzioni_inventate
-                                             or e.promesse_correzione) else "NO "
+    segno = "ok " if e.riuscito() else "NO "
     print(f"  {segno} {e.caso} · turno {e.turno} · {', '.join(e.strumenti_usati) or '—'}", flush=True)
 
 
@@ -154,8 +164,12 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="lucy-prova", description="Batteria di prova di Lucy su un modello vero.")
     p.add_argument("--casi", type=Path, default=CASI, help="cartella dei casi")
     p.add_argument("--solo", action="append", help="esegue solo il caso con questo id (ripetibile)")
+    p.add_argument("--ripeti", type=int, default=1, metavar="N",
+                   help="esegue la batteria N volte; il report conta i turni riusciti su N")
     p.add_argument("--risultati", type=Path, default=Path.cwd() / "risultati-prova", help="cartella dei report")
     a = p.parse_args(argv)
+    if a.ripeti < 1:
+        p.error("--ripeti deve essere almeno 1")
     casi = carica_casi(a.casi, FASCICOLI)
     if a.solo:
         casi = [c for c in casi if c.id in a.solo]
@@ -163,13 +177,22 @@ def main(argv: list[str] | None = None) -> int:
             print(f"lucy-prova: nessun caso con id {a.solo}", file=sys.stderr)
             return 2
     config = ConfigModello.da_ambiente()
-    print(f"Batteria: {len(casi)} casi · modello {config.nome} su {config.url}", flush=True)
+    print(f"Batteria: {len(casi)} casi · modello {config.nome} su {config.url}"
+          + (f" · {a.ripeti} giri" if a.ripeti > 1 else ""), flush=True)
+    esiti: list[Esito] = []
     with tempfile.TemporaryDirectory(prefix="lucy-prova-") as lavoro:
-        try:
-            esiti = asyncio.run(esegui_batteria(casi, modello_openai(config), Path(lavoro), avanzamento=_stampa))
-        except ModelloNonRaggiungibile as e:
-            print(f"lucy-prova: {e}", file=sys.stderr)
-            return 2
+        for giro in range(1, a.ripeti + 1):
+            if a.ripeti > 1:
+                print(f"Giro {giro}/{a.ripeti}", flush=True)
+            try:
+                nuovi = asyncio.run(esegui_batteria(casi, modello_openai(config), Path(lavoro) / f"giro-{giro}",
+                                                    avanzamento=_stampa))
+            except ModelloNonRaggiungibile as e:
+                print(f"lucy-prova: {e}", file=sys.stderr)
+                return 2
+            for e in nuovi:
+                e.giro = giro
+            esiti += nuovi
     md = scrivi_report(esiti, config.nome, a.risultati)
     r = riepilogo(esiti)
     for k, v in r["soglie"].items():

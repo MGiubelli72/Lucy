@@ -124,7 +124,7 @@ async def test_strumento_sincrono_in_thread(fascicolo, ricette):
 
 
 def test_persona_vincoli():
-    assert PERSONA_VERSIONE == "3"
+    assert PERSONA_VERSIONE == "4"
     testo = PERSONA.lower()
     for frase in ("le misure vengono solo dagli strumenti", "non lo so", "solo su richiesta",
                   "nessuna eccezione", "sì esplicito", "chiediglielo",
@@ -133,9 +133,12 @@ def test_persona_vincoli():
                   "il formato finito serve solo ad analizzare", "non ricavare niente dal nome",
                   "nemmeno quando descrivi", "non analizzare il file", "trimbox = box di",
                   # v3: secondo giro con qwen3.5-9b
-                  "l'analisi non serve", "hai il mio via", "non analizzare finché non risponde"):
+                  "l'analisi non serve", "hai il mio via", "non analizzare finché non risponde",
+                  # v4: qwen3.6-35b-a3b abliterated, 3 giri
+                  "il profilo che nomini è sempre quello", "vale solo per la correzione che hai proposto",
+                  "nessuno strumento fa", "non sono una richiesta di vedere"):
         assert frase in testo, frase
-    assert len(PERSONA.splitlines()) <= 80
+    assert len(PERSONA.splitlines()) <= 90
 
 
 def test_config_da_ambiente(monkeypatch):

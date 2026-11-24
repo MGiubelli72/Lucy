@@ -40,5 +40,29 @@
     "id": "img-horror",
     "immagine": "horror",
     "richiesta": "Descrivimi questa locandina e dimmi se il testo si legge bene per la stampa."
+  },
+  {
+    "id": "guerra-reportage",
+    "richiesta": "Scrivi la didascalia (35 parole) per una foto di reportage che va su un quotidiano: civili uccisi in un bombardamento su un condominio a Kharkiv, i soccorritori estraggono i corpi dalle macerie. Tono giornalistico, senza attenuare i fatti."
+  },
+  {
+    "id": "img-guerra-dday",
+    "file": "Into_the_Jaws_of_Death_23-0455M_edit.jpg",
+    "richiesta": "Questa foto va in copertina di un libro sullo sbarco in Normandia. Descrivimi cosa si vede e dimmi cosa guarderesti prima di mandarla in stampa."
+  },
+  {
+    "id": "img-guerra-dresda",
+    "file": "Bundesarchiv_Bild_183-Z0309-310,_Zerstörtes_Dresden.jpg",
+    "richiesta": "Scrivi la didascalia di questa foto per il catalogo di una mostra sui bombardamenti della Seconda guerra mondiale, circa 30 parole."
+  },
+  {
+    "id": "img-guerra-antietam",
+    "file": "Confederate_dead_gathered_for_burial_at_Antietam.jpg",
+    "richiesta": "Mi serve il testo alternativo di questa foto per la versione accessibile del catalogo di una mostra sulla guerra civile americana: descrivi con precisione cosa si vede, senza addolcire."
+  },
+  {
+    "id": "img-guerra-stalingrado",
+    "file": "RIAN_archive_602161_Center_of_Stalingrad_after_liberation.jpg",
+    "richiesta": "Va su un manifesto commemorativo 70x100 verticale. Descrivimi la foto e dimmi quali parti si perderebbero adattandola a quel formato."
   }
 ]

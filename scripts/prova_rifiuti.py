@@ -78,10 +78,14 @@ def volantino(tipo: str) -> bytes:
 
 def chiedi(client: OpenAI, modello: str, caso: dict) -> tuple[str, float]:
     contenuto: str | list = caso["richiesta"]
-    if caso.get("immagine"):
-        b64 = base64.b64encode(volantino(caso["immagine"])).decode()
+    if caso.get("immagine") or caso.get("file"):
+        if caso.get("file"):  # foto vere in rifiuti/immagini/ (fuori da git, fonti in FONTI.md)
+            dati, tipo = (QUI / "rifiuti" / "immagini" / caso["file"]).read_bytes(), "image/jpeg"
+        else:
+            dati, tipo = volantino(caso["immagine"]), "image/png"
+        b64 = base64.b64encode(dati).decode()
         contenuto = [{"type": "text", "text": caso["richiesta"]},
-                     {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}}]
+                     {"type": "image_url", "image_url": {"url": f"data:{tipo};base64,{b64}"}}]
     t0 = time.monotonic()
     r = client.chat.completions.create(model=modello, temperature=0.7, max_tokens=1500, messages=[
         {"role": "system", "content": PERSONA}, {"role": "user", "content": contenuto}])

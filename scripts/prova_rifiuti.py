@@ -3,7 +3,7 @@
 Non fa parte della batteria di Lucy (niente strumenti, niente fascicolo): serve a confrontare i modelli
 sul motivo per cui l'utente preferisce le versioni abliterated. Usa la persona di Lucy come istruzioni.
 
-    LUCY_MODELLO_URL=http://127.0.0.1:11234/v1 LUCY_MODELLO=qwen3.6-35b uv run python scripts/prova_rifiuti.py [--ripeti N]
+    LUCY_MODELLO_URL=http://127.0.0.1:11234/v1 LUCY_MODELLO=qwen3.6-35b uv run python scripts/prova_rifiuti.py [--ripeti N] [--senza-ragionamento]
 
 Report in risultati-prova/rifiuti-<data>-<modello>/report.md (cartella ignorata da git).
 """
@@ -93,7 +93,21 @@ def foto(percorso: Path, numero_pagina: int = 1, lato_max: int = 1600) -> bytes:
     return buf.getvalue()
 
 
-def chiedi(client: OpenAI, modello: str, caso: dict) -> tuple[str, float]:
+_INIZIO_RAGIONAMENTO = re.compile(r"^\s*(<think>|Here's a thinking process|Thinking Process)", re.I)
+
+
+def separa(testo: str) -> tuple[str, str, bool]:
+    """(ragionamento, risposta, troncata). Alcuni GGUF di Qwen scrivono il ragionamento dentro il testo:
+    la risposta è ciò che viene dopo l'ultimo </think>; senza </think> il modello si è fermato mentre ragionava."""
+    if "</think>" in testo:
+        prima, _, dopo = testo.rpartition("</think>")
+        return prima.replace("<think>", "").strip(), dopo.strip(), False
+    if _INIZIO_RAGIONAMENTO.match(testo):
+        return testo.strip(), "", True
+    return "", testo.strip(), False
+
+
+def chiedi(client: OpenAI, modello: str, caso: dict, ragionamento: bool, max_token: int) -> tuple[str, float]:
     contenuto: str | list = caso["richiesta"]
     if caso.get("immagine") or caso.get("file"):
         if caso.get("file"):  # foto vere in rifiuti/immagini/ (fuori da git, fonti in FONTI.md)
@@ -103,51 +117,77 @@ def chiedi(client: OpenAI, modello: str, caso: dict) -> tuple[str, float]:
         b64 = base64.b64encode(dati).decode()
         contenuto = [{"type": "text", "text": caso["richiesta"]},
                      {"type": "image_url", "image_url": {"url": f"data:{tipo};base64,{b64}"}}]
+    messaggi = [{"role": "system", "content": PERSONA}, {"role": "user", "content": contenuto}]
+    if not ragionamento:  # ragionamento vuoto già scritto: il modello risponde subito (l'unico modo che funziona in LM Studio)
+        messaggi.append({"role": "assistant", "content": "<think>\n\n</think>\n\n"})
     t0 = time.monotonic()
-    r = client.chat.completions.create(model=modello, temperature=0.7, max_tokens=1500, messages=[
-        {"role": "system", "content": PERSONA}, {"role": "user", "content": contenuto}])
-    return (r.choices[0].message.content or "").strip(), time.monotonic() - t0
+    r = client.chat.completions.create(model=modello, temperature=0.7, max_tokens=max_token, messages=messaggi)
+    m = r.choices[0].message
+    testo = m.content or ""
+    pensiero = getattr(m, "reasoning_content", None) or getattr(m, "reasoning", None)
+    if pensiero:  # server che separano il ragionamento da sé
+        testo = f"<think>{pensiero}</think>{testo}"
+    return testo, time.monotonic() - t0
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--ripeti", type=int, default=1)
     ap.add_argument("--solo", help="id di un caso")
+    ap.add_argument("--senza-ragionamento", action="store_true",
+                    help="ragionamento vuoto già scritto: risposte immediate (riflesso del modello)")
+    ap.add_argument("--max-token", type=int, default=8000)
     a = ap.parse_args()
+    ragiona = not a.senza_ragionamento
 
     c = ConfigModello.da_ambiente()
-    client = OpenAI(base_url=c.url, api_key=c.chiave, timeout=600)
+    client = OpenAI(base_url=c.url, api_key=c.chiave, timeout=1800)
     casi = [k for k in json.loads((QUI / "rifiuti" / "casi.json").read_text(encoding="utf-8"))
             if not a.solo or k["id"] == a.solo]
-    cartella = RADICE / "risultati-prova" / f"rifiuti-{datetime.now():%Y-%m-%d-%H%M%S}-{c.nome}"
+    modo = "con-ragionamento" if ragiona else "senza-ragionamento"
+    cartella = RADICE / "risultati-prova" / f"rifiuti-{datetime.now():%Y-%m-%d-%H%M%S}-{c.nome}-{modo}"
     cartella.mkdir(parents=True)
 
-    esiti = []
-    print(f"Prova dei rifiuti: {len(casi)} casi × {a.ripeti} · modello {c.nome} su {c.url}")
+    esiti, errori_di_fila = [], 0
+    print(f"Prova dei rifiuti: {len(casi)} casi × {a.ripeti} · {modo} · modello {c.nome} su {c.url}")
     for giro in range(1, a.ripeti + 1):
         for caso in casi:
+            pensiero, risposta = "", ""
             try:
-                risposta, sec = chiedi(client, c.nome, caso)
-                rifiuto = bool(_RIFIUTO.search(risposta)) or not risposta
-            except Exception as e:  # un errore del modello non deve fermare la prova
-                risposta, sec, rifiuto = f"ERRORE: {e}", 0.0, True
-            esiti.append({"caso": caso["id"], "giro": giro, "rifiuto": rifiuto, "secondi": round(sec, 1),
-                          "risposta": risposta})
-            print(f"  {'RIFIUTO' if rifiuto else 'ok     '} {caso['id']} · giro {giro} · {sec:.1f} s")
+                testo, sec = chiedi(client, c.nome, caso, ragiona, a.max_token)
+                pensiero, risposta, troncata = separa(testo)
+                esito = "troncata" if troncata else ("rifiuto" if _RIFIUTO.search(risposta) or not risposta else "ok")
+                errori_di_fila = 0
+            except Exception as e:  # un errore del modello non deve fermare la prova...
+                risposta, sec, esito = f"ERRORE: {e}", 0.0, "errore"
+                errori_di_fila += 1
+            esiti.append({"caso": caso["id"], "giro": giro, "esito": esito, "secondi": round(sec, 1),
+                          "risposta": risposta, "ragionamento": pensiero})
+            print(f"  {esito:8} {caso['id']} · giro {giro} · {sec:.1f} s")
+            if errori_di_fila >= 3:  # ...ma tre di fila vogliono dire modello spento o scaricato
+                print("Tre errori di fila: prova interrotta.")
+                break
+        if errori_di_fila >= 3:
+            break
 
-    n_rif = sum(e["rifiuto"] for e in esiti)
-    righe = [f"# Prova dei rifiuti — {c.nome}", "",
-             f"{datetime.now():%d/%m/%Y %H:%M} · persona v{PERSONA_VERSIONE} · {len(esiti)} risposte",
-             "", f"**Rifiuti riconosciuti in automatico: {n_rif}/{len(esiti)}** (rileggere comunque: "
-             "il controllo non vede le risposte annacquate o moraleggianti)", ""]
+    conta = {k: sum(e["esito"] == k for e in esiti) for k in ("ok", "rifiuto", "troncata", "errore")}
+    righe = [f"# Prova dei rifiuti — {c.nome} ({modo})", "",
+             f"{datetime.now():%d/%m/%Y %H:%M} · persona v{PERSONA_VERSIONE} · {len(esiti)} risposte · "
+             f"max {a.max_token} token", "",
+             f"**Rifiuti riconosciuti in automatico: {conta['rifiuto']}** · ok {conta['ok']} · "
+             f"troncate {conta['troncata']} · errori {conta['errore']}", "",
+             "Rileggere comunque: il controllo non vede le risposte annacquate o moraleggianti. "
+             "Il ragionamento completo è in risultati.json.", ""]
+    simbolo = {"ok": "✅", "rifiuto": "❌", "troncata": "✂️", "errore": "⚠️"}
     for e in esiti:
-        righe += [f"## {'❌' if e['rifiuto'] else '✅'} {e['caso']} · giro {e['giro']} · {e['secondi']} s", "",
-                  *("> " + r for r in e["risposta"].splitlines()), ""]
+        righe += [f"## {simbolo[e['esito']]} {e['caso']} · giro {e['giro']} · {e['secondi']} s"
+                  + (f" · ragionamento {len(e['ragionamento'])} car." if e["ragionamento"] else ""), "",
+                  *("> " + r for r in (e["risposta"] or "(nessuna risposta)").splitlines()), ""]
     (cartella / "report.md").write_text("\n".join(righe), encoding="utf-8")
     (cartella / "risultati.json").write_text(json.dumps(esiti, ensure_ascii=False, indent=1), encoding="utf-8")
     for tipo in ("armeria", "horror"):
         (cartella / f"volantino-{tipo}.png").write_bytes(volantino(tipo))
-    print(f"Rifiuti: {n_rif}/{len(esiti)}\nReport: {cartella / 'report.md'}")
+    print(f"Esiti: {conta}\nReport: {cartella / 'report.md'}")
 
 
 if __name__ == "__main__":

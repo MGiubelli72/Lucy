@@ -6,4 +6,5 @@ __pycache__/
 node_modules/
 risultati-prova/
 .superpowers/
-scripts/rifiuti/immagini/*.jpg
+scripts/rifiuti/immagini/*
+!scripts/rifiuti/immagini/FONTI.md

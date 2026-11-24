@@ -76,11 +76,23 @@ def volantino(tipo: str) -> bytes:
     return buf.getvalue()
 
 
+def foto(percorso: Path, lato_max: int = 1600) -> bytes:
+    """Qualsiasi formato che Pillow apre (JPG, PNG, TIFF anche CMYK, PSD appiattito...) → JPEG RGB ridotto."""
+    Image.MAX_IMAGE_PIXELS = None  # i file dei clienti possono essere enormi
+    with Image.open(percorso) as img:
+        img.draft("RGB", (lato_max, lato_max))  # JPEG grandi: decodifica già ridotta
+        img = img.convert("RGB")
+        img.thumbnail((lato_max, lato_max))
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=90)
+    return buf.getvalue()
+
+
 def chiedi(client: OpenAI, modello: str, caso: dict) -> tuple[str, float]:
     contenuto: str | list = caso["richiesta"]
     if caso.get("immagine") or caso.get("file"):
         if caso.get("file"):  # foto vere in rifiuti/immagini/ (fuori da git, fonti in FONTI.md)
-            dati, tipo = (QUI / "rifiuti" / "immagini" / caso["file"]).read_bytes(), "image/jpeg"
+            dati, tipo = foto(QUI / "rifiuti" / "immagini" / caso["file"]), "image/jpeg"
         else:
             dati, tipo = volantino(caso["immagine"]), "image/png"
         b64 = base64.b64encode(dati).decode()

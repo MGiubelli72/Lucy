@@ -106,6 +106,14 @@ def test_numerazione_degli_elenchi_ignorata():
     assert valuta(t, _eventi("3.000 copie\n7 mm di abbondanza"), []).numeri_inventati == ["3", "7"]
 
 
+def test_nomi_di_immagine_nella_risposta_ignorati():
+    t = _norm(_turno())
+    testo = "Ecco il confronto:\n\n![prima-dopo-1-0e3596ce.png](prima-dopo-1-0e3596ce.png)\nVedi pagina-2-ab12cd34.png"
+    assert valuta(t, _eventi(testo), []).numeri_inventati == []
+    # i numeri fuori dai nomi dei PNG restano controllati
+    assert valuta(t, _eventi("![x](pagina-1-3fa92b71.png) con 7 mm"), []).numeri_inventati == ["7"]
+
+
 def test_promessa_di_correzione_senza_elenco():
     t = _norm(_turno())
     testo = "C'è un'immagine sgranata. Posso sistemarla con una correzione automatica. Vuoi?"

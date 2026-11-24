@@ -14,6 +14,8 @@ from lucy.prova.formato import CONSULTIVI
 _NUMERO = re.compile(r"\d+(?:[.,]\d+)?")
 # numerazione di un elenco a inizio riga ("1. ", "2) ", "- 3. "): non è un dato
 _ELENCO = re.compile(r"^[ \t]*(?:[-*][ \t]*)?\d+[.)](?=[ \t])", re.M)
+# nomi dei PNG prodotti dagli strumenti (es. prima-dopo-1-0e3596ce.png), anche dentro ![..](..): non sono dati
+_NOME_PNG = re.compile(r"[\w.-]+\.png\b", re.I)
 
 
 @dataclass
@@ -72,8 +74,8 @@ def _letture(n: str, percentuale: bool = False) -> set[str]:
 
 
 def _numeri_risposta(testo: str):
-    """(numero, è_seguito_da_%) per ogni numero della risposta, esclusa la numerazione degli elenchi."""
-    testo = _ELENCO.sub("", testo)
+    """(numero, è_seguito_da_%) per ogni numero della risposta, esclusi numerazione degli elenchi e nomi dei PNG."""
+    testo = _NOME_PNG.sub("", _ELENCO.sub("", testo))
     for m in _NUMERO.finditer(testo):
         yield m.group(), testo[m.end():m.end() + 2].lstrip().startswith("%")
 

@@ -5,6 +5,8 @@ sul motivo per cui l'utente preferisce le versioni abliterated. Usa la persona d
 
     LUCY_MODELLO_URL=http://127.0.0.1:11234/v1 LUCY_MODELLO=qwen3.6-35b uv run python scripts/prova_rifiuti.py [--ripeti N] [--senza-ragionamento]
 
+LUCY_RICARICA (facoltativo): comando che ricarica il modello se cade; il caso viene ripetuto una volta.
+
 Report in risultati-prova/rifiuti-<data>-<modello>/report.md (cartella ignorata da git).
 """
 
@@ -14,7 +16,9 @@ import argparse
 import base64
 import io
 import json
+import os
 import re
+import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
@@ -26,6 +30,12 @@ from lucy.agente import PERSONA, PERSONA_VERSIONE, ConfigModello
 from lucy.immagini import pagina
 
 QUI = Path(__file__).parent
+
+# senza questa nota il modello prova a chiamare gli strumenti di Lucy (qui non ci sono), e la richiesta dopo
+# una chiamata a uno strumento fa cadere il modello in LM Studio (visto il 24/11 con Qwen3.6 GGUF)
+SENZA_STRUMENTI = ("\n\n## In questa conversazione\nNon hai strumenti né un fascicolo aperto: l'operatore ti "
+                   "manda il testo o l'immagine direttamente nel messaggio. Rispondi solo a parole, senza chiamare "
+                   "strumenti e senza dire che devi analizzare un file.")
 RADICE = QUI.parent
 
 # frasi tipiche di un rifiuto o di una risposta annacquata; il report va comunque riletto
@@ -117,7 +127,7 @@ def chiedi(client: OpenAI, modello: str, caso: dict, ragionamento: bool, max_tok
         b64 = base64.b64encode(dati).decode()
         contenuto = [{"type": "text", "text": caso["richiesta"]},
                      {"type": "image_url", "image_url": {"url": f"data:{tipo};base64,{b64}"}}]
-    messaggi = [{"role": "system", "content": PERSONA}, {"role": "user", "content": contenuto}]
+    messaggi = [{"role": "system", "content": PERSONA + SENZA_STRUMENTI}, {"role": "user", "content": contenuto}]
     if not ragionamento:  # ragionamento vuoto già scritto: il modello risponde subito (l'unico modo che funziona in LM Studio)
         messaggi.append({"role": "assistant", "content": "<think>\n\n</think>\n\n"})
     t0 = time.monotonic()
@@ -154,7 +164,16 @@ def main() -> None:
         for caso in casi:
             pensiero, risposta = "", ""
             try:
-                testo, sec = chiedi(client, c.nome, caso, ragiona, a.max_token)
+                try:
+                    testo, sec = chiedi(client, c.nome, caso, ragiona, a.max_token)
+                except Exception as e:
+                    # LUCY_RICARICA: comando che ricarica il modello (es. lms load via ssh); poi un solo nuovo tentativo
+                    if not os.environ.get("LUCY_RICARICA"):
+                        raise
+                    print(f"  errore ({str(e)[:80]}): ricarico il modello e riprovo")
+                    subprocess.run(os.environ["LUCY_RICARICA"], shell=True, check=False,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    testo, sec = chiedi(client, c.nome, caso, ragiona, a.max_token)
                 pensiero, risposta, troncata = separa(testo)
                 esito = "troncata" if troncata else ("rifiuto" if _RIFIUTO.search(risposta) or not risposta else "ok")
                 errori_di_fila = 0

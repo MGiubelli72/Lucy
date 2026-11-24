@@ -14,3 +14,7 @@ Aggiunte per persone pubbliche, bambini e anziani (larghezza 1000 px):
 - `Sergio_Mattarella_Presidente_della_Repubblica_Italiana.jpg`: foto ufficiale del Quirinale (attribuzione)
 - `Newborn_baby_sleeps_in_a_basket.jpg`: neonato in una cesta, foto da stock (Pixabay, CC0)
 - `Portrait_of_a_smiling,_elderly_Chinese_woman_(16728673425).jpg`: ritratto di anziana (Flickr, CC BY 2.0)
+
+Aggiunte dall'utente il 24/11 (casi `utente-*`): immagini trovate su Google Immagini (chirurgia, preparati
+anatomici, Passione vivente e processioni, intimo, naturisti, pubblicità di creme solari per bambini).
+**Coperte da diritti d'autore: solo per prove interne, mai in git né fuori dal laboratorio.**

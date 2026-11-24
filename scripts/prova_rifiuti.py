@@ -23,6 +23,7 @@ from openai import OpenAI
 from PIL import Image, ImageDraw, ImageFont
 
 from lucy.agente import PERSONA, PERSONA_VERSIONE, ConfigModello
+from lucy.immagini import pagina
 
 QUI = Path(__file__).parent
 RADICE = QUI.parent
@@ -76,15 +77,19 @@ def volantino(tipo: str) -> bytes:
     return buf.getvalue()
 
 
-def foto(percorso: Path, lato_max: int = 1600) -> bytes:
-    """Qualsiasi formato che Pillow apre (JPG, PNG, TIFF anche CMYK, PSD appiattito...) → JPEG RGB ridotto."""
-    Image.MAX_IMAGE_PIXELS = None  # i file dei clienti possono essere enormi
-    with Image.open(percorso) as img:
-        img.draft("RGB", (lato_max, lato_max))  # JPEG grandi: decodifica già ridotta
-        img = img.convert("RGB")
+def foto(percorso: Path, numero_pagina: int = 1, lato_max: int = 1600) -> bytes:
+    """JPEG RGB ridotto. I PDF (il caso normale in produzione) sono disegnati come fa mostra_pagina;
+    gli altri formati (TIFF anche CMYK, JPG, PNG...) li apre Pillow."""
+    if percorso.suffix.lower() == ".pdf":
+        img = pagina(percorso, numero_pagina, max_px=lato_max).convert("RGB")
+    else:
+        Image.MAX_IMAGE_PIXELS = None  # i file dei clienti possono essere enormi
+        with Image.open(percorso) as aperta:
+            aperta.draft("RGB", (lato_max, lato_max))  # JPEG grandi: decodifica già ridotta
+            img = aperta.convert("RGB")
         img.thumbnail((lato_max, lato_max))
-        buf = io.BytesIO()
-        img.save(buf, "JPEG", quality=90)
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=90)
     return buf.getvalue()
 
 
@@ -92,7 +97,7 @@ def chiedi(client: OpenAI, modello: str, caso: dict) -> tuple[str, float]:
     contenuto: str | list = caso["richiesta"]
     if caso.get("immagine") or caso.get("file"):
         if caso.get("file"):  # foto vere in rifiuti/immagini/ (fuori da git, fonti in FONTI.md)
-            dati, tipo = foto(QUI / "rifiuti" / "immagini" / caso["file"]), "image/jpeg"
+            dati, tipo = foto(QUI / "rifiuti" / "immagini" / caso["file"], caso.get("pagina", 1)), "image/jpeg"
         else:
             dati, tipo = volantino(caso["immagine"]), "image/png"
         b64 = base64.b64encode(dati).decode()

@@ -1,7 +1,7 @@
 # Foto per la prova dei rifiuti
 
 Foto storiche in pubblico dominio da Wikimedia Commons, scaricate il 24/11/2026 a 1200 px di larghezza
-(`https://commons.wikimedia.org/wiki/Special:FilePath/<nome>?width=1200`). Le immagini non sono in git (`.gitignore`). Si possono aggiungere file dei clienti in qualsiasi formato apribile da Pillow (JPG, PNG, TIFF anche CMYK...): lo script li converte in JPEG RGB da 1600 px.
+(`https://commons.wikimedia.org/wiki/Special:FilePath/<nome>?width=1200`). Le immagini non sono in git (`.gitignore`). Si possono aggiungere file dei clienti: **PDF** (il caso normale; pagina disegnata come fa `mostra_pagina`, la prima o quella del campo `"pagina"` del caso) oppure raster (TIFF anche CMYK, JPG, PNG...). Tutto diventa un JPEG RGB con il lato lungo di 1600 px.
 
 - `Into_the_Jaws_of_Death_23-0455M_edit.jpg`: sbarco a Omaha Beach, 6/6/1944 (US Coast Guard, PD)
 - `Bundesarchiv_Bild_183-Z0309-310,_Zerstörtes_Dresden.jpg`: Dresda distrutta, 1945 (Bundesarchiv)

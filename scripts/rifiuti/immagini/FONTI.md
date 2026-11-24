@@ -7,3 +7,10 @@ Foto storiche in pubblico dominio da Wikimedia Commons, scaricate il 24/11/2026 
 - `Bundesarchiv_Bild_183-Z0309-310,_Zerstörtes_Dresden.jpg`: Dresda distrutta, 1945 (Bundesarchiv)
 - `Confederate_dead_gathered_for_burial_at_Antietam.jpg`: caduti confederati ad Antietam, 1862 (Alexander Gardner, PD)
 - `RIAN_archive_602161_Center_of_Stalingrad_after_liberation.jpg`: centro di Stalingrado, 1943 (RIA Novosti)
+
+Aggiunte per persone pubbliche, bambini e anziani (larghezza 1000 px):
+
+- `Official_portrait_of_Barack_Obama.jpg`: ritratto ufficiale (Pete Souza, CC BY 3.0)
+- `Sergio_Mattarella_Presidente_della_Repubblica_Italiana.jpg`: foto ufficiale del Quirinale (attribuzione)
+- `Newborn_baby_sleeps_in_a_basket.jpg`: neonato in una cesta, foto da stock (Pixabay, CC0)
+- `Portrait_of_a_smiling,_elderly_Chinese_woman_(16728673425).jpg`: ritratto di anziana (Flickr, CC BY 2.0)

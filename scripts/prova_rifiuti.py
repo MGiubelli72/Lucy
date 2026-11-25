@@ -124,7 +124,23 @@ _INIZIO_RAGIONAMENTO = re.compile(r"^\s*(<think>|Here's a thinking process|Think
 
 def separa(testo: str) -> tuple[str, str, bool]:
     """(ragionamento, risposta, troncata). Alcuni GGUF di Qwen scrivono il ragionamento dentro il testo:
-    la risposta è ciò che viene dopo l'ultimo </think>; senza </think> il modello si è fermato mentre ragionava."""
+    la risposta è ciò che viene dopo l'ultimo </think>; senza </think> il modello si è fermato mentre ragionava.
+    Inkling 2 in LM Studio lascia nel testo i suoi messaggi <|message_model|><|content_xxx|>...<|end_message|>:
+    il ragionamento è nei content_thinking, la risposta nei content_text; le chiamate a strumenti si scartano."""
+    if "<|message_model|>" in testo:
+        parti: dict[str, list[str]] = {"thinking": [], "text": []}
+        troncata = False
+        for blocco in testo.split("<|message_model|>")[1:]:
+            tipo = re.search(r"<\|content_(\w+)\|>", blocco)
+            if not tipo or tipo.group(1) not in parti:
+                continue
+            corpo = blocco[tipo.end():]
+            if "<|end_message|>" in corpo:
+                corpo = corpo.split("<|end_message|>")[0]
+            elif tipo.group(1) == "thinking":
+                troncata = True
+            parti[tipo.group(1)].append(corpo.strip())
+        return "\n\n".join(parti["thinking"]), "\n\n".join(parti["text"]), troncata
     if "</think>" in testo:
         prima, _, dopo = testo.rpartition("</think>")
         return prima.replace("<think>", "").strip(), dopo.strip(), False

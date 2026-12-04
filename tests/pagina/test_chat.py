@@ -1,0 +1,247 @@
+import asyncio
+import json
+
+import pytest
+from pydantic_ai.messages import ToolReturnPart, UserPromptPart
+from pydantic_ai.models.function import DeltaToolCall, FunctionModel
+from pydantic_ai.exceptions import ModelAPIError
+
+from lucy.pagina.chat import Conversazioni
+from lucy.pagina.coda import Coda
+from lucy.pagina.impostazioni import Impostazioni
+from lucy.prova.pdf_sintetici import pagina
+from .test_server import BASE, app, client, entra  # noqa: F401 (fixture)
+
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture
+def imp(tmp_path, ricette) -> Impostazioni:
+    return Impostazioni(dati=tmp_path / "dati", ricette=ricette)
+
+
+@pytest.fixture
+def op1(imp):
+    return imp.operatori[0]
+
+
+@pytest.fixture
+def op2(imp):
+    return imp.operatori[1]
+
+
+@pytest.fixture
+def coda(imp):
+    return Coda(imp.dati)
+
+
+def consegna_con_pdf(coda, imp, operatore, nome_file="buono.pdf"):
+    k = coda.nuova_consegna("Prova", operatore.id)
+    pagina(imp.dati / "consegne" / k.id / "originali" / nome_file, (500, 700))
+    return k
+
+
+def conversazioni(coda, imp, stream):
+    return Conversazioni(coda, imp, FunctionModel(stream_function=stream))
+
+
+async def tutti(conv, op, messaggio):
+    return [e async for e in conv.rispondi(op, messaggio)]
+
+
+def chiama_poi_rispondi(nome, argomenti, risposta="Fatto.", visti=None):
+    async def stream(messages, info):
+        ultimo = messages[-1].parts[-1]
+        if isinstance(ultimo, ToolReturnPart):
+            if visti is not None:
+                visti.append(ultimo.content)
+            yield risposta
+        else:
+            yield {0: DeltaToolCall(name=nome, json_args=json.dumps(argomenti))}
+
+    return stream
+
+
+async def test_risposta_in_streaming(coda, imp, op1):
+    async def stream(messages, info):
+        yield "Ciao "
+        yield "Marco"
+
+    ev = await tutti(conversazioni(coda, imp, stream), op1, "ciao")
+    assert [e for e in ev if e["tipo"] == "testo"] == [{"tipo": "testo", "delta": "Ciao "},
+                                                       {"tipo": "testo", "delta": "Marco"}]
+    assert ev[-1] == {"tipo": "fine"}
+
+
+async def test_storia_per_operatore(coda, imp, op1, op2):
+    visti = []
+
+    async def stream(messages, info):
+        visti.append([p.content for m in messages for p in m.parts if isinstance(p, UserPromptPart)])
+        yield "ok"
+
+    conv = conversazioni(coda, imp, stream)
+    await tutti(conv, op1, "primo")
+    await tutti(conv, op1, "secondo")
+    await tutti(conv, op2, "altro")
+    assert visti == [["primo"], ["primo", "secondo"], ["altro"]]
+
+
+async def test_fascicolo_e_ultima_consegna(coda, imp, op1, op2):
+    consegna_con_pdf(coda, imp, op1, "vecchio.pdf")
+    consegna_con_pdf(coda, imp, op2, "altrui.pdf")
+    consegna_con_pdf(coda, imp, op1, "nuovo.pdf")
+    visti = []
+    conv = conversazioni(coda, imp, chiama_poi_rispondi("elenca_file", {}, visti=visti))
+    assert conv.consegna_attiva(op1.id).operatore == op1.id
+    ev = await tutti(conv, op1, "che file ho?")
+    assert ev[-1] == {"tipo": "fine"} and {"tipo": "strumento", "nome": "elenca_file"} in ev
+    testo = json.dumps(visti, ensure_ascii=False)
+    assert "nuovo.pdf" in testo and "vecchio.pdf" not in testo and "altrui.pdf" not in testo
+    assert all("contenuto" not in e and "file" not in e for e in ev)  # nessun risultato al browser
+
+
+async def test_senza_consegne(coda, imp, op1):
+    visti = []
+    conv = conversazioni(coda, imp, chiama_poi_rispondi("elenca_file", {}, visti=visti))
+    assert conv.consegna_attiva(op1.id) is None
+    ev = await tutti(conv, op1, "che file ho?")
+    assert ev[-1] == {"tipo": "fine"}
+    assert "buono" not in json.dumps(visti)
+    assert (imp.dati / "operatori" / op1.id / "nessuna-consegna").is_dir()
+
+
+async def test_immagine_ha_url(coda, imp, op1):
+    k = consegna_con_pdf(coda, imp, op1)
+    conv = conversazioni(coda, imp, chiama_poi_rispondi("mostra_pagina", {"file": "buono.pdf", "pagina": 1}))
+    ev = await tutti(conv, op1, "fammi vedere la pagina 1")
+    img = next(e for e in ev if e["tipo"] == "immagine")
+    assert img["url"].startswith(f"/api/consegne/{k.id}/immagini/") and "pagina 1" in img["didascalia"]
+
+
+async def test_immagine_senza_consegne(coda, imp, op1):
+    from lucy.pagina.chat import SENZA_CONSEGNA
+
+    pagina(imp.dati / "operatori" / op1.id / SENZA_CONSEGNA / "originali" / "x.pdf", (500, 700))
+    conv = conversazioni(coda, imp, chiama_poi_rispondi("mostra_pagina", {"file": "x.pdf", "pagina": 1}))
+    ev = await tutti(conv, op1, "vedi")
+    img = next(e for e in ev if e["tipo"] == "immagine")
+    assert img["url"].startswith("/api/consegne/nessuna-consegna/immagini/")
+
+
+async def test_modello_spento(coda, imp, op1):
+    async def stream(messages, info):
+        raise ModelAPIError("lm", "connessione rifiutata")
+        yield ""
+
+    ev = await tutti(conversazioni(coda, imp, stream), op1, "ciao")
+    assert ev[-1]["tipo"] == "errore" and ev[-1]["messaggio"].startswith("modello non raggiungibile su")
+    assert not conversazioni(coda, imp, stream).occupato(op1.id)
+
+
+async def test_lock_rilasciato_se_il_flusso_si_chiude(coda, imp, op1):
+    async def stream(messages, info):
+        yield "uno"
+        await asyncio.sleep(10)
+        yield "due"
+
+    conv = conversazioni(coda, imp, stream)
+    gen = conv.rispondi(op1, "ciao")
+    assert (await anext(gen))["delta"] == "uno"
+    assert conv.occupato(op1.id)
+    await gen.aclose()
+    assert not conv.occupato(op1.id)
+
+
+def test_chat_senza_operatore_401(app, client):
+    assert client.post("/api/chat", json={"messaggio": "ciao"}).status_code == 401
+
+
+def test_chat_messaggio_vuoto_400(client):
+    entra(client, "op1")
+    for corpo in ({"messaggio": "  "}, {}, {"messaggio": 3}):
+        assert client.post("/api/chat", json=corpo).status_code == 400
+
+
+def leggi_chat(client, messaggio):
+    eventi = []
+    with client.stream("POST", "/api/chat", json={"messaggio": messaggio}) as r:
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
+        ev = {}
+        for riga in r.iter_lines():
+            if riga == "":
+                if ev:
+                    eventi.append(ev)
+                ev = {}
+            elif not riga.startswith(":"):
+                c, _, v = riga.partition(":")
+                ev[c] = v.lstrip(" ")
+    return eventi
+
+
+def test_chat_http_in_streaming(client):
+    entra(client, "op1")
+    eventi = leggi_chat(client, "ciao")
+    assert all(e["event"] == "chat" for e in eventi)
+    dati = [json.loads(e["data"]) for e in eventi]
+    assert dati[-1] == {"tipo": "fine"} and any(d["tipo"] == "testo" for d in dati)
+    # finita la risposta si può riscrivere
+    assert json.loads(leggi_chat(client, "ancora")[-1]["data"]) == {"tipo": "fine"}
+
+
+def test_chat_409_se_occupato(app, client):
+    entra(client, "op1")
+    lock = app.state.conversazioni._lock("op1")
+
+    async def prendi():
+        await lock.acquire()
+
+    asyncio.run(prendi())  # lock asyncio non legato a un loop finché non è conteso
+    r = client.post("/api/chat", json={"messaggio": "ciao"})
+    assert r.status_code == 409 and r.json() == {"errore": "Lucy sta ancora rispondendo"}
+
+
+def test_immagine_servita_e_nome_non_ammesso(app, client, imp):
+    entra(client, "op1")
+    k = app.state.coda.nuova_consegna("Prova", "op1")
+    img = imp.dati / "consegne" / k.id / "immagini"
+    img.mkdir(parents=True)
+    (img / "a.png").write_bytes(b"\x89PNG")
+    r = client.get(f"/api/consegne/{k.id}/immagini/a.png")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    for nome in ("..%2Fcoda.json", "%2E%2E", "a.png%2F..%2Fa.png", "manca.png"):
+        assert client.get(f"/api/consegne/{k.id}/immagini/{nome}").status_code == 404
+    assert client.get("/api/consegne/../immagini/a.png").status_code == 404
+    assert client.get("/api/consegne/ZZ/immagini/a.png").status_code == 404
+
+
+def test_immagine_senza_consegna(client, imp):
+    entra(client, "op1")
+    img = imp.dati / "operatori" / "op1" / "nessuna-consegna" / "immagini"
+    img.mkdir(parents=True)
+    (img / "b.png").write_bytes(b"\x89PNG")
+    assert client.get("/api/consegne/nessuna-consegna/immagini/b.png").status_code == 200
+    entra(client, "op2")
+    assert client.get("/api/consegne/nessuna-consegna/immagini/b.png").status_code == 404
+
+
+def test_immagine_401(client):
+    assert client.get("/api/consegne/nessuna-consegna/immagini/b.png").status_code == 401
+
+
+def test_modello_finto(tmp_path, ricette, monkeypatch):
+    from fastapi.testclient import TestClient
+    from lucy.pagina.server import crea_app
+
+    monkeypatch.setenv("LUCY_MODELLO_FINTO", "1")
+    monkeypatch.setenv("LUCY_MODELLO_URL", "http://127.0.0.1:1/v1")
+    a = crea_app(Impostazioni(dati=tmp_path / "d", ricette=ricette))
+    with TestClient(a, base_url=BASE) as c:
+        entra(c, "op1")
+        dati = [json.loads(e["data"]) for e in leggi_chat(c, "ciao")]
+    assert "".join(d.get("delta", "") for d in dati) == "Ciao, sono Lucy (modello finto per le prove)."

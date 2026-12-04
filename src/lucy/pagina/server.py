@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 import shutil
 import time
@@ -29,7 +30,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from lucy.fascicolo import NomeNonValido
 from lucy.pagina.arrivo import TroppoGrande, filtra_caricati, nome_consegna, nome_libero, nome_sicuro, salva_a_flusso
+from lucy.pagina.chat import ID_CONSEGNA, SENZA_CONSEGNA, Conversazioni, Occupato, cartella_senza_consegne
 from lucy.pagina.coda import Coda, Evento, TransizioneNonValida
+from lucy.pagina.finto import modello_finto
 from lucy.pagina.impostazioni import Impostazioni, Operatore
 from lucy.pagina.lavori import Lavori, analizza_file, cartella_consegna, percorso_miniatura
 from lucy.pagina.sicurezza import ProtezioneMiddleware
@@ -94,7 +97,9 @@ def _dentro(percorso: Path, radice: Path) -> bool:
 
 
 def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analisi=analizza_file) -> FastAPI:
-    if modello is None:
+    if os.environ.get("LUCY_MODELLO_FINTO") == "1":
+        modello = modello_finto(imp.nome_assistente)
+    elif modello is None:
         from lucy.agente import ConfigModello, modello_openai
 
         modello = modello_openai(ConfigModello.da_ambiente())
@@ -102,6 +107,7 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
     consegne_dir = dati / "consegne"
     arrivi_dir = dati / "arrivi"  # file appena ricevuti, prima di avere una consegna
     coda = Coda(dati)
+    conversazioni = Conversazioni(coda, imp, modello)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -119,6 +125,7 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
     app.state.impostazioni = imp
     app.state.coda = coda
     app.state.modello = modello
+    app.state.conversazioni = conversazioni
     app.state.durata_eventi = None  # solo per i test: chiude il flusso SSE dopo tanti secondi
     app.add_middleware(ProtezioneMiddleware)
 
@@ -268,6 +275,67 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
                 raise ErroreApi(400, "Last-Event-ID non valido") from None
         durata = request.app.state.durata_eventi
         return EventSourceResponse(_flusso(coda, max(ultimo, 0), durata), ping=PING_SECONDI)
+
+    # --- chat con Lucy ---
+    @app.post("/api/chat")
+    async def chat(request: Request):
+        op = chi(request)
+        try:
+            corpo = await request.json()
+        except ValueError:
+            raise ErroreApi(400, "richiesta non valida") from None
+        messaggio = corpo.get("messaggio") if isinstance(corpo, dict) else None
+        if not isinstance(messaggio, str) or not messaggio.strip():
+            raise ErroreApi(400, "scrivi un messaggio")
+        if conversazioni.occupato(op.id):
+            raise ErroreApi(409, "Lucy sta ancora rispondendo")
+        # La risposta gira in un compito proprio: prende il lucchetto dell'operatore alla prima mossa e
+        # lo rilascia da sé alla fine, anche se il browser se ne va. Lo sleep(0) lo fa partire prima di
+        # rispondere, così una seconda richiesta lo trova già occupato.
+        coda_eventi: asyncio.Queue = asyncio.Queue()
+
+        async def pompa():
+            try:
+                async for e in conversazioni.rispondi(op, messaggio.strip()):
+                    coda_eventi.put_nowait(e)
+            except Occupato:
+                coda_eventi.put_nowait({"tipo": "errore", "messaggio": "Lucy sta ancora rispondendo"})
+            except Exception:
+                log.exception("chat con %s non riuscita", op.id)
+                coda_eventi.put_nowait({"tipo": "errore", "messaggio": "errore interno di Lucy"})
+            finally:
+                coda_eventi.put_nowait(None)
+
+        compito = asyncio.create_task(pompa())
+        await asyncio.sleep(0)
+
+        async def flusso():
+            try:
+                while (e := await coda_eventi.get()) is not None:
+                    yield {"event": "chat", "data": json.dumps(e, ensure_ascii=False)}
+            finally:
+                if not compito.done():
+                    compito.cancel()  # browser andato via: si smette di lavorare per nessuno
+
+        return EventSourceResponse(flusso(), ping=PING_SECONDI)
+
+    @app.get("/api/consegne/{consegna_id}/immagini/{nome}")
+    def immagine_chat(request: Request, consegna_id: str, nome: str):
+        op = chi(request)
+        if consegna_id == SENZA_CONSEGNA:
+            cartella = cartella_senza_consegne(dati, op.id) / "immagini"
+        elif ID_CONSEGNA.fullmatch(consegna_id):
+            cartella = cartella_consegna(dati, consegna_id) / "immagini"
+        else:
+            raise ErroreApi(404, "immagine non trovata")
+        try:
+            ammesso = nome_sicuro(nome) == nome and nome not in (".", "..")
+        except NomeNonValido:
+            ammesso = False
+        p = cartella / nome
+        if not ammesso or _VIETATI_NEL_NOME.search(nome) or not p.is_file() or not _dentro(p, cartella):
+            raise ErroreApi(404, "immagine non trovata")
+        return FileResponse(p, media_type="image/png")
 
     # --- file ---
     @app.post("/api/file/{file_id}/riprova")

@@ -124,7 +124,7 @@ async def test_strumento_sincrono_in_thread(fascicolo, ricette):
 
 
 def test_persona_vincoli():
-    assert PERSONA_VERSIONE == "5"
+    assert PERSONA_VERSIONE == "6"
     testo = PERSONA.lower()
     for frase in ("le misure vengono solo dagli strumenti", "non lo so", "solo su richiesta",
                   "nessuna eccezione", "sì esplicito", "chiediglielo",
@@ -138,7 +138,10 @@ def test_persona_vincoli():
                   "il profilo che nomini è sempre quello", "vale solo per la correzione che hai proposto",
                   "nessuno strumento fa", "non sono una richiesta di vedere",
                   # v5: esito di un file già controllato
-                  "`esito`: il formato si chiede solo se serve", "letto con esito in questa"):
+                  "`esito`: il formato si chiede solo se serve", "letto con esito in questa",
+                  # v6: batterie del 04/12 su vLLM (correzioni negate senza guardare, strumenti descritti)
+                  "anche per dire che una correzione non c'è", "mai descrivendoli nel testo",
+                  "solo dopo averli avuti da uno strumento"):
         assert frase in testo, frase
     assert len(PERSONA.splitlines()) <= 90
 

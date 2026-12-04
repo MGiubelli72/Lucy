@@ -757,12 +757,15 @@ name = "lucy"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "fastapi" },
     { name = "mcp" },
     { name = "pikepdf" },
     { name = "pillow" },
     { name = "preflight" },
     { name = "pydantic-ai-slim", extra = ["mcp", "openai"] },
+    { name = "python-multipart" },
     { name = "sse-starlette" },
+    { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
@@ -772,12 +775,15 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "fastapi", specifier = ">=0.165.0" },
     { name = "mcp", specifier = "==2.3.*" },
     { name = "pikepdf", specifier = ">=10.17.0" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "preflight", editable = "../AI prefiight" },
     { name = "pydantic-ai-slim", extras = ["openai", "mcp"], specifier = "==2.71.*" },
+    { name = "python-multipart", specifier = ">=0.0.34" },
     { name = "sse-starlette", specifier = "==3.7.*" },
+    { name = "uvicorn", specifier = ">=0.54.0" },
 ]
 
 [package.metadata.requires-dev]

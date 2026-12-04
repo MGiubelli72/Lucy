@@ -70,6 +70,10 @@ uv run lucy-pagina [--porta 8100] [--dati ./dati-pagina]
 LUCY_MODELLO_FINTO=1 uv run lucy-pagina
 ```
 
+La pagina si prova con `npm run build` + `lucy-pagina`. `npm run dev` (Vite, porta 5173) non è adatto per
+provarla davvero: il browser manda `Origin: http://localhost:5173`, che il server rifiuta con 403 sulle POST
+(controllo di `Origin` contro le richieste da altri siti); funziona solo per guardare la grafica.
+
 | Variabile | Significato | Predefinito |
 |---|---|---|
 | `LUCY_DATI` | cartella dei dati (consegne, file caricati) | `./dati-pagina` |

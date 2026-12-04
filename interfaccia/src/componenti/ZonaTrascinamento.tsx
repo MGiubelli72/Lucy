@@ -4,7 +4,11 @@ import { leggiTrascinamento, type Elemento } from '../trascina'
 const contieneFile = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files')
 
 /** Copre tutta la pagina: si evidenzia durante il trascinamento e consegna i file rilasciati. */
-export function ZonaTrascinamento({ onElementi, children }: { onElementi: (e: Elemento[]) => void; children: ReactNode }) {
+export function ZonaTrascinamento({ onElementi, onErrore, children }: {
+  onElementi: (e: Elemento[]) => void
+  onErrore: () => void
+  children: ReactNode
+}) {
   const [sopra, setSopra] = useState(false)
   const profondita = useRef(0) // dragenter/dragleave scattano anche sui figli
 
@@ -30,9 +34,13 @@ export function ZonaTrascinamento({ onElementi, children }: { onElementi: (e: El
         e.preventDefault()
         profondita.current = 0
         setSopra(false)
-        void leggiTrascinamento(e.dataTransfer).then((el) => {
-          if (el.length) onElementi(el)
-        })
+        // la lettura può fallire (file sparito, cartella illeggibile): l'operatore va avvisato
+        void Promise.resolve()
+          .then(() => leggiTrascinamento(e.dataTransfer))
+          .then((el) => {
+            if (el.length) onElementi(el)
+          })
+          .catch(onErrore)
       }}
     >
       {children}

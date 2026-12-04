@@ -23,9 +23,9 @@ function Pagina({ config, operatore, cambia }: {
   const sue = consegne.filter((k) => k.operatore === operatore.id)
   const consegnaAttiva = sue.reduce<(typeof sue)[number] | null>((a, k) => (a === null || k.creata >= a.creata ? k : a), null)
 
+  const segnala = (r: string[]) => setAvviso((a) => ({ id: (a?.id ?? 0) + 1, righe: r }))
   const caricaElementi = (elementi: Elemento[]) => {
     const righe = (r: Rifiutato[]) => r.map((x) => `${x.nome}: ${x.motivo}`)
-    const segnala = (r: string[]) => setAvviso((a) => ({ id: (a?.id ?? 0) + 1, righe: r }))
     carica(elementi)
       .then((esito) => {
         if (esito.rifiutati.length) segnala(['Alcuni file non sono stati caricati:', ...righe(esito.rifiutati)])
@@ -37,7 +37,8 @@ function Pagina({ config, operatore, cambia }: {
   }
 
   return (
-    <ZonaTrascinamento onElementi={caricaElementi}>
+    <ZonaTrascinamento onElementi={caricaElementi}
+      onErrore={() => segnala(['Non riesco a leggere i file trascinati. Riprova, oppure usa il pulsante «Carica file».'])}>
       <Testata
         config={config}
         operatore={operatore}
@@ -95,5 +96,5 @@ export default function App() {
   if (errore) return <p className="messaggio-pagina" role="alert">{errore}</p>
   if (!config || operatore === undefined) return <p className="messaggio-pagina">Caricamento…</p>
   if (operatore === null) return <SceltaOperatore config={config} onScelta={scegli} />
-  return <Pagina config={config} operatore={operatore} cambia={scegli} />
+  return <Pagina key={operatore.id} config={config} operatore={operatore} cambia={scegli} />
 }

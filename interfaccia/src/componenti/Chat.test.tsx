@@ -82,3 +82,14 @@ describe('Chat', () => {
     expect(screen.getByText('x.txt: non è un PDF')).toBeInTheDocument()
   })
 })
+
+describe('Markdown', () => {
+  test('grassetto su più righe dello stesso paragrafo: nessuna chiave duplicata', async () => {
+    const { Markdown } = await import('../markdown')
+    const errori = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { container } = render(<Markdown testo={'a **uno** b\nc **due** d\ne **tre**'} />)
+    expect(container.querySelectorAll('strong')).toHaveLength(3)
+    expect(errori).not.toHaveBeenCalled()
+    errori.mockRestore()
+  })
+})

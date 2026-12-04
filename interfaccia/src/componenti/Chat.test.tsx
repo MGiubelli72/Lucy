@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, test, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { EventoChat } from '../api'
 import { Chat } from './Chat'
 
@@ -130,5 +130,96 @@ describe('Markdown', () => {
     expect(container.querySelectorAll('strong')).toHaveLength(3)
     expect(errori).not.toHaveBeenCalled()
     errori.mockRestore()
+  })
+
+})
+
+describe('Chat: indicatore «sta pensando»', () => {
+  // Generatore pilotato a mano: gli eventi escono solo quando il test li spinge.
+  function pilotato() {
+    const coda: (EventoChat | Error | null)[] = []
+    let sveglia: () => void = () => {}
+    async function* gen(): AsyncGenerator<EventoChat> {
+      for (;;) {
+        while (coda.length === 0) await new Promise<void>((r) => { sveglia = r })
+        const x = coda.shift()
+        if (x === null) return
+        if (x instanceof Error) throw x
+        yield x as EventoChat
+      }
+    }
+    const spingi = async (x: EventoChat | Error | null) => {
+      coda.push(x)
+      await act(async () => { sveglia() })
+    }
+    return { gen, spingi }
+  }
+  const pensa = () => document.querySelector('.riga-pensando')
+  const avanza = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  async function invia(nome = 'Lucy') {
+    const p = pilotato()
+    render(<Chat nomeAssistente={nome} consegna={null} avviso={null} invia={p.gen} onFile={() => {}} />)
+    fireEvent.change(screen.getByRole('textbox', { name: /Messaggio/ }), { target: { value: 'ciao' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Invia' })) })
+    return p
+  }
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  test('compare con 0 s dopo l’invio e sale a 3 s dopo 3 secondi; accessibile senza annunciare i secondi', async () => {
+    await invia()
+    const r = pensa()!
+    expect(r.textContent).toContain('Lucy sta pensando…')
+    expect(r.textContent).toContain('0 s')
+    expect(r.getAttribute('role')).toBe('status')
+    expect(r.getAttribute('aria-live')).toBe('polite')
+    expect(r.querySelector('[aria-hidden="true"]')?.textContent).toBe('0 s')
+    await avanza(3000)
+    expect(pensa()!.textContent).toContain('3 s')
+  })
+
+  test('usa il nome dell’assistente dalla configurazione', async () => {
+    await invia('Ada')
+    expect(pensa()!.textContent).toContain('Ada sta pensando…')
+    expect(pensa()!.textContent).not.toContain('Lucy')
+  })
+
+  test('sparisce al primo testo; dopo uno strumento ricompare da 0', async () => {
+    const p = await invia()
+    await avanza(2000)
+    await p.spingi({ tipo: 'testo', delta: 'Vedo' })
+    expect(pensa()).toBeNull()
+    await p.spingi({ tipo: 'strumento', nome: 'analizza' })
+    expect(pensa()!.textContent).toContain('0 s')
+    await avanza(2000)
+    expect(pensa()!.textContent).toContain('2 s')
+    await p.spingi({ tipo: 'strumento', nome: 'esito' })
+    expect(pensa()!.textContent).toContain('0 s')
+    await p.spingi({ tipo: 'testo', delta: 'ok' })
+    expect(pensa()).toBeNull()
+  })
+
+  test('sparisce a fine, a errore e se il flusso si interrompe', async () => {
+    let p = await invia()
+    await p.spingi({ tipo: 'fine' })
+    await p.spingi(null)
+    expect(pensa()).toBeNull()
+    document.body.innerHTML = ''
+    p = await invia()
+    await p.spingi({ tipo: 'errore', messaggio: 'no' })
+    expect(pensa()).toBeNull()
+    await p.spingi(null)
+    document.body.innerHTML = ''
+    p = await invia()
+    await p.spingi(null)
+    expect(pensa()).toBeNull()
+  })
+
+  test('allo smontaggio non restano timer', async () => {
+    const p = await invia()
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    void p
+    cleanup()
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

@@ -125,3 +125,5 @@ h1, h2 { margin: 0; }
 .stato-produzione { flex: none; padding: 2px 8px; border-radius: 999px; background: #E3ECFD; color: #123A99; font-size: 12px; font-weight: 600; }
 .riga-caricamento { align-self: center; color: #4A525C; font-size: 13px; }
 .titolo-markdown { font-weight: 700; margin: 0 0 4px; }
+.riga-pensando { font-size: 12px; color: #4A525C; font-style: italic; padding: 2px 4px; }
+.riga-pensando .pensando-secondi { font-variant-numeric: tabular-nums; }

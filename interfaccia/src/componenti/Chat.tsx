@@ -45,6 +45,22 @@ function Ingrandita({ url, didascalia, onChiudi }: { url: string; didascalia: st
   )
 }
 
+/** Riga «sta pensando»: i secondi contano dal montaggio; cambiando `key` l'attesa riparte da 0. */
+function Pensando({ nome }: { nome: string }) {
+  const [secondi, setSecondi] = useState(0)
+  useEffect(() => {
+    const inizio = Date.now()
+    const t = setInterval(() => setSecondi(Math.floor((Date.now() - inizio) / 1000)), 1000)
+    return () => clearInterval(t)
+  }, [])
+  return (
+    <div className="riga-pensando" role="status" aria-live="polite">
+      {nome} sta pensando…{' '}
+      <span className="pensando-secondi" aria-hidden="true">{secondi} s</span>
+    </div>
+  )
+}
+
 export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCaricamento = 0 }: Props) {
   const [messaggi, setMessaggi] = useState<Messaggio[]>([])
   const [testo, setTesto] = useState('')
@@ -52,6 +68,9 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCarica
   const [aperta, setAperta] = useState<{ url: string; didascalia: string } | null>(null)
   const elenco = useRef<HTMLDivElement>(null)
   const sceltaFile = useRef<HTMLInputElement>(null)
+  const [attesa, setAttesa] = useState<number | null>(null) // id dell'attesa corrente (null = non si aspetta il modello)
+  const contaAttese = useRef(0)
+  const nuovaAttesa = () => setAttesa(++contaAttese.current)
   const inCorso = useRef(false) // blocco sincrono: due Invio ravvicinati non partono entrambi
 
   useEffect(() => {
@@ -63,7 +82,10 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCarica
     if (e) e.scrollTop = e.scrollHeight
   }, [messaggi])
 
-  const applica = (ev: EventoChat) =>
+  const applica = (ev: EventoChat) => {
+    if (ev.tipo === 'testo') setAttesa(null)
+    else if (ev.tipo === 'strumento') nuovaAttesa()
+    else if (ev.tipo === 'fine' || ev.tipo === 'errore') setAttesa(null)
     setMessaggi((m) => {
       switch (ev.tipo) {
         case 'testo': {
@@ -81,12 +103,14 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCarica
           return m
       }
     })
+  }
 
   const manda = async () => {
     const t = testo.trim()
     if (!t || inCorso.current) return
     inCorso.current = true
     setRisponde(true)
+    nuovaAttesa()
     setTesto('')
     setMessaggi((m) => [...m, { tipo: 'operatore', testo: t }])
     try {
@@ -101,6 +125,7 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCarica
     } finally {
       inCorso.current = false
       setRisponde(false)
+      setAttesa(null)
     }
   }
 
@@ -149,6 +174,7 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCarica
               )
           }
         })}
+        {attesa !== null && <Pensando key={attesa} nome={nomeAssistente} />}
         {inCaricamento > 0 && (
           <div className="riga-caricamento" role="status">
             {inCaricamento === 1 ? 'Caricamento di 1 file…' : `Caricamento di ${inCaricamento} file…`}

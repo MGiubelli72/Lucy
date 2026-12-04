@@ -2,6 +2,10 @@
 
 Data: 2026-11-16 · Stato: approvato dall'utente il 2026-11-16 · Contesto: [design complessivo di Lucy](2026-11-16-assistente-grafico-lucy-design.md) (approvato, §6.2 conversazione, §6.3 file, §6.6 segnalazioni), [azioni di correzione](2026-11-16-azioni-correzione-design.md), motore e server esistenti.
 
+> **27/11/2026:** superato in parte dal [design della pagina operatore](2026-11-27-pagina-operatore-design.md) (proposta B2 di Andrea): decadono §2 «solo conversazione», §6.1 e §7 (aspetto, variante D). Restano valide architettura, caricamenti e decisioni del §10-ter.
+>
+> **03/12/2026:** la libreria per l'agente è **Pydantic AI** (già in uso; OpenAI Agents SDK scartata perché per impostazione manda dati a OpenAI). La conservazione dei 90 giorni (§10-ter) diventa il valore di partenza, dalla consegna, modificabile dall'amministratore nel menu Impostazioni. I file stanno sul NAS del cliente, o sul disco della PGX o su un disco USB-C. Le prove si fanno sulla PGX 1 e con il partner anticipato, non con un reparto interno. Vedi la nota in testa al [design complessivo](2026-11-16-assistente-grafico-lucy-design.md).
+
 ## 1. Perché
 
 Per l'operatore **la chat è Lucy**: è l'unico punto di contatto con il collega virtuale. Deve dare la sensazione di parlare con un collega di prestampa, non di usare un pannello di controllo. Deve funzionare **su browser diversi** (Chrome, Edge, Firefox, Safari) dai PC del reparto e, in futuro, dei clienti, senza installare nulla.

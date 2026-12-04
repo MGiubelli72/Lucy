@@ -1,0 +1,415 @@
+# Allegato 5 — Mockup pagina operatore
+
+Fonte: https://claude.ai/artifact/4phe1Ruj7H6qBmSgmyXgcr — canvas "GRAPHIC AI — Mockup pagina operatore", versione 1796115669-9c62 (01/12/2026). Variante di riferimento: **B2**.
+
+Il mockup è grafico e interattivo: qui sotto c'è il testo visibile di ciascuna tavola, estratto automaticamente (layout, colori e interazioni non sono rappresentabili in Markdown). I file HTML originali sono allegati a parte. I segnaposto come `{{ n_miei }}` sono valori dinamici del prototipo.
+
+Aggiornamenti del 01/12/2026: "ppi" al posto di "dpi"; la proposta sul formato diverso dall'ordine è "adatto il formato?". Da aggiungere nel mockup: il menu Impostazioni per l'amministratore (conservazione dei file, profili colore del cliente); allineare i nomi degli stati all'elenco unico (In arrivo, In elaborazione, Da gestire, Pronto, In produzione).
+
+## Note sul canvas
+
+Pagina operatore — scelta: B2 (le altre restano come riferimento)
+
+B2 · aggiunte del 27/11/2026
+
+• "Novità in prova" (pulsante in alto, solo sulle PGX dei partner): schede con istruzioni, attivazione su lavoro/cliente/periodo, esito Funziona / Imperfezione / Non mi serve, segnalazione guidata e stato delle segnalazioni.
+• Avvisi di licenza: scadenza a 30 giorni, licenza non sincronizzata (giorni 11–20), pagina di blocco dal 21° giorno con "Aggiorna licenza" e codice di riserva.
+
+Per vedere gli altri stati: seleziona B2 e cambia nel pannello delle proprietà "licenza" (ok, scadenza, offline, bloccata) e "defaultOpen" (novita).
+
+## Tavola: B2 · SCELTA (default) · Tre colonne, filtro I miei / Tutti / API, dettaglio file
+
+File: `VarianteB2.dc.html`
+
+- Pagina operatore · Variante B2
+- Trascina file in qualunque punto della pagina
+- I miei
+- {{ n_miei }}
+- Tutti (ufficio)
+- {{ n_tutti }}
+- API
+- {{ n_api }}
+- Novità in prova
+- {{ novitaCount }}
+- GR
+- Giulia R.
+- La subscription scade il 27/12/2026, tra 30 giorni.
+- Le elaborazioni continuano normalmente; per il rinnovo contatta il tuo referente.
+- Ho capito
+- La licenza non si sincronizza da 12 giorni.
+- Controlla che la PGX raggiunga internet: tra 9 giorni le elaborazioni si fermano. I file restano sul NAS dell'ufficio.
+- Aggiorna licenza
+- {{ licOkText }}
+- Chat con Lucy
+- Controlla i 6 file di Rossi Arredamenti, PVC 510 g, occhielli ogni 50 cm.
+- Fatto per 4 su 6. Per gli altri due trovi le proposte al centro.
+- Per Edil Nord usa sempre mesh 340 g, anche se non lo scrivono.
+- Ricevuto. Vuoi che lo salvi come regola per il cliente Edil Nord?
+- Salva regola
+- Solo questa volta
+- Messaggio
+- Invia
+- Da gestire · {{ todoCount }}
+- {{ scopeLabel }} · ordinati per urgenza di consegna
+- Errore da risolvere
+- Telo_Cantiere_500x200.pdf
+- API · Gestionale, ord. 4512
+- Edil Nord · consegna domani
+- Luca M.
+- Logo raster a
+- 38 ppi
+- alla misura di stampa (minimo 72 ppi)
+- Font
+- Grotesk Bold
+- non incorporato
+- Formato e abbondanze corretti
+- Chiedi file nuovo al cliente
+- Anteprima e versioni
+- Prendo io
+- Serve un'informazione
+- Banner_Promo_Estate_300x100.pdf
+- Rossi Arredamenti · consegna venerdì
+- Tuo
+- Prima · abbondanza 0 mm
+- Dopo · sfondo esteso 30 mm
+- Applica la correzione
+- Applica a tutti i file simili (3)
+- Anteprima e versioni
+- Serve un'informazione
+- Rollup_Fiera_85x200.pdf
+- API · E-commerce, #10477
+- File 80 × 200 cm, ordine 85 × 200 cm: adatto il formato?
+- Adatta il formato
+- Anteprima e versioni
+- Tuo
+- Serve un'informazione
+- Pannello_Fiera_200x100.pdf
+- Immagini in RGB: converto in CMYK con il profilo del supporto?
+- Converti
+- Prendo io
+- Paolo B.
+- Serve un'informazione
+- Adesivi_Vetrina_30x30.pdf
+- API · E-commerce, #10482
+- Ordine 50 pezzi 30 × 40 cm, file 30 × 30 cm: aggiungo 5 cm di fondo sopra e sotto?
+- Estendi fondo
+- Prendo io
+- Non assegnato
+- In elaborazione · {{ runningCount }}
+- {{ f.name }}
+- {{ f.via }}
+- {{ f.ini }}
+- Pronti oggi · {{ doneCount }}
+- ultimi 6
+- {{ f.name }}
+- {{ f.meta }}
+- Vedi tutti i pronti
+- ← Torna alla coda
+- {{ dName }}
+- {{ dStatus }}
+- {{ dSrc }}
+- {{ dSize }}
+- ×
+- Guide
+- {{ b.label }}
+- {{ z.label }}
+- Stai guardando
+- {{ viewTag }}
+- , non la versione attuale ({{ curTag }}).
+- {{ actViewedLabel }}
+- Torna alla attuale
+- {{ i.label }}
+- {{ viewTag }}
+- · {{ viewTitle }}
+- {{ legend }}
+- Scheda d'ordine
+- {{ orderSrc }}
+- {{ o.label }}
+- {{ o.value }}
+- {{ o.note }}
+- File caricato a mano: non c'è un ordine collegato. Le indicazioni arrivano dalla chat con Lucy.
+- Versioni
+- {{ v.tag }}
+- {{ v.status }}
+- {{ v.who }} · {{ v.time }}
+- {{ v.title }}
+- {{ v.viewLabel }}
+- {{ v.actLabel }}
+- L'originale del cliente resta sempre salvato. Ogni modifica di Lucy si può annullare.
+- ← Torna alla coda
+- Novità in prova
+- Le provi tu prima che arrivino a tutti. Lucy suggerisce, decidi sempre tu.
+- ×
+- In prova · v{{ n.ver }}
+- {{ n.name }}
+- Modalità: suggerisce
+- Prova fino al {{ n.until }}
+- Cosa fa
+- {{ n.cosa }}
+- Su quali lavori
+- {{ n.lavori }}
+- Come si usa
+- {{ n.istruzioni }}
+- Cosa controllare
+- {{ n.controllo }}
+- Esempio su un file di prova della sede
+- Attiva su
+- {{ s.label }}
+- {{ n.scopeText }}
+- Com'è andata?
+- {{ e.label }}
+- Segnala l'imperfezione
+- Tipo
+- Avviso sbagliato o di troppo
+- Correzione sbagliata
+- Manca un caso
+- Troppo lenta
+- Altro
+- Gravità
+- Bassa: si sistema in un attimo
+- Media: fa perdere tempo
+- Alta: avrebbe rovinato la stampa
+- Lavoro di riferimento
+- Rollup_Fiera_85x200.pdf
+- Totem_Ingresso_80x180.pdf
+- Telo_Cantiere_500x200.pdf
+- Cosa è successo
+- Invia segnalazione
+- Alla sede arrivano tipo, gravità, descrizione, numeri del controllo e versione. Il file resta qui.
+- {{ n.thanks }}
+- Le tue segnalazioni
+- {{ r.title }}
+- {{ r.status }}
+- {{ r.meta }}
+- Come funziona
+- Una novità diventa per tutti solo dopo la vostra prova e la validazione del team.
+- Ogni segnalazione ti mostra a che punto è; la versione corretta torna qui in prova.
+- Se il team deve vedere un file, ti chiede il permesso e lo guarda sulla vostra PGX, senza scaricarlo.
+- Elaborazioni sospese
+- La licenza non si sincronizza da 21 giorni
+- Le nuove elaborazioni sono ferme finché la PGX non si collega al portale licenze. I file e i risultati sono al sicuro sul NAS dell'ufficio.
+- 1. Aggiorna la licenza
+- Se l'assistenza ha già abilitato lo sblocco, la PGX lo riceve dal portale e riparte per 7 giorni.
+- Aggiorna licenza
+- 2. Se la rete non funziona
+- Chiama l'assistenza al [NUMERO ASSISTENZA] e inserisci il codice che ti dettano. Vale solo per questa PGX.
+- Codice di sblocco
+- Sblocca
+- PGX-0417 · ultima sincronizzazione 06/11/2026 alle 18:40 · versione 1.0.3
+
+## Tavola: B · Tre colonne con filtro I miei / Tutti / API
+
+File: `VarianteB.dc.html`
+
+- Pagina operatore · Variante B
+- G
+- GRAPHIC AI
+- Trascina file in qualunque punto della pagina
+- I miei
+- {{ n_miei }}
+- Tutti (ufficio)
+- {{ n_tutti }}
+- API
+- {{ n_api }}
+- GR
+- Giulia R.
+- Chat con Lucy
+- Controlla i 6 file di Rossi Arredamenti, PVC 510 g, occhielli ogni 50 cm.
+- Fatto per 4 su 6. Per gli altri due trovi le proposte al centro.
+- Per Edil Nord usa sempre mesh 340 g, anche se non lo scrivono.
+- Ricevuto. Vuoi che lo salvi come regola per il cliente Edil Nord?
+- Salva regola
+- Solo questa volta
+- Messaggio
+- Invia
+- Da gestire · {{ todoCount }}
+- {{ scopeLabel }} · ordinati per urgenza di consegna
+- Errore da risolvere
+- Telo_Cantiere_500x200.pdf
+- API · Gestionale, ord. 4512
+- Edil Nord · consegna domani
+- Luca M.
+- Logo raster a
+- 38 ppi
+- alla misura di stampa (minimo 72 ppi)
+- Font
+- Grotesk Bold
+- non incorporato
+- Formato e abbondanze corretti
+- Chiedi file nuovo al cliente
+- Apri il report
+- Prendo io
+- Serve un'informazione
+- Banner_Promo_Estate_300x100.pdf
+- Rossi Arredamenti · consegna venerdì
+- Tuo
+- Prima · abbondanza 0 mm
+- Dopo · sfondo esteso 30 mm
+- Applica la correzione
+- Applica a tutti i file simili (3)
+- Rispondi in chat
+- Serve un'informazione
+- Rollup_Fiera_85x200.pdf
+- API · E-commerce, #10477
+- File 80 × 200 cm, ordine 85 × 200 cm: adatto il formato?
+- Adatta il formato
+- Altro…
+- Tuo
+- Serve un'informazione
+- Pannello_Fiera_200x100.pdf
+- Immagini in RGB: converto in CMYK con il profilo del supporto?
+- Converti
+- Prendo io
+- Paolo B.
+- Serve un'informazione
+- Adesivi_Vetrina_30x30.pdf
+- API · E-commerce, #10482
+- Ordine 50 pezzi 30 × 40 cm, file 30 × 30 cm: aggiungo 5 cm di fondo sopra e sotto?
+- Estendi fondo
+- Prendo io
+- Non assegnato
+- In elaborazione · {{ runningCount }}
+- {{ f.name }}
+- {{ f.via }}
+- {{ f.ini }}
+- Pronti oggi · {{ doneCount }}
+- ultimi 6
+- {{ f.name }}
+- {{ f.meta }}
+- Vedi tutti i pronti
+
+## Tavola: A · Chat + coda (la tua idea)
+
+File: `Main.dc.html`
+
+- Pagina operatore · Variante A
+- G
+- GRAPHIC AI
+- Prestampa · Postazione 1
+- In elaborazione
+- 4
+- Serve un'informazione
+- 2
+- Errore
+- 1
+- Pronti oggi
+- 27
+- GR
+- Giulia R.
+- Chat con Lucy
+- · ti avviso solo quando servi tu
+- Controlla questi 6 file per Rossi Arredamenti: PVC 510 g, occhielli ogni 50 cm, consegna venerdì.
+- 6 file · 184 MB
+- Ricevuti. Li sto controllando: trovi l'avanzamento nella colonna a destra. Quattro sono già a posto, per due ti chiedo una conferma qui sotto.
+- Messaggio
+- Invia
+- Da gestire
+- 3 file aspettano te · il più vecchio da 12 min
+- Serve un'informazione
+- Banner_Promo_Estate_300x100.pdf
+- Rossi Arredamenti · 300 × 100 cm · PVC 510 g
+- Mancano le abbondanze (0 mm, servono 30 mm per gli occhielli). Posso estendere lo sfondo blu sui quattro lati: il testo resta a 6 cm dal bordo.
+- Applica la correzione
+- Vedi prima / dopo
+- Rispondi in chat
+- Serve un'informazione
+- Rollup_Fiera_85x200.pdf
+- Rossi Arredamenti · ordine dice 85 × 200 cm · il file è 80 × 200 cm
+- Il formato non corrisponde all'ordine. Adatto il formato o chiedo al cliente un file nuovo?
+- Adatta il formato
+- Scrivi al cliente
+- Rispondi in chat
+- Errore da risolvere
+- Telo_Cantiere_500x200.pdf
+- Edil Nord · 500 × 200 cm · mesh
+- Il logo è un'immagine a 38 ppi alla misura di stampa (minimo consigliato 72 ppi a 5 m) e il font "Grotesk Bold" non è incorporato. Non posso correggerlo da solo.
+- Chiedi file nuovo al cliente
+- Apri il report
+- Stampa comunque
+- Coda
+- più recenti in alto
+- {{ f.name }}
+- {{ f.meta }}
+- I file pronti scorrono verso il basso · 27 oggi ·
+- vedi tutti
+
+## Tavola: C · Postazione di team: coda condivisa, chat a lato
+
+File: `VarianteC.dc.html`
+
+- Pagina operatore · Variante C
+- G
+- GRAPHIC AI
+- Ufficio grafico · 3 operatori collegati
+- GR
+- LM
+- PB
+- In elaborazione
+- 4
+- Serve un'informazione
+- 2
+- Errore
+- 1
+- Pronti oggi
+- 27
+- Tempo medio presa in carico
+- 6 min
+- Coda dell'ufficio
+- Da gestire
+- Tutti
+- Miei
+- In elaborazione
+- Pronti
+- Origine: e-commerce, gestionale, chat
+- File
+- Stato
+- Cosa serve
+- Origine
+- Consegna
+- Chi
+- Azione
+- Telo_Cantiere_500x200.pdf
+- Edil Nord
+- Errore
+- Logo a 38 ppi, font non incorporato
+- Gestionale
+- Domani
+- LM
+- Apri
+- Banner_Promo_Estate_300x100.pdf
+- Rossi Arredamenti
+- Informazione
+- Abbondanze 0 mm: estendo lo sfondo?
+- Chat
+- Venerdì
+- GR
+- Approva
+- Rollup_Fiera_85x200.pdf
+- Rossi Arredamenti
+- Informazione
+- Formato 80 × 200, ordine 85 × 200
+- Chat
+- Venerdì
+- Libero
+- Prendo io
+- {{ r.name }}
+- {{ r.client }}
+- {{ r.state }}
+- {{ r.note }}
+- {{ r.source }}
+- {{ r.due }}
+- Lucy
+- Chat · Banner_Promo_Estate
+- Abbondanze a 0 mm. Estendo lo sfondo di 30 mm per lato?
+- Sì, e fai lo stesso per gli altri due banner dello stesso ordine.
+- Messaggio
+- Invia
+- Dietro le quinte
+- 10:44
+- Gestionale: 3 ordini ricevuti (Bianchi Ottica)
+- 10:42
+- RIP: Pannello_Dibond inviato
+- 10:40
+- E-commerce: bozza inviata per approvazione
+- 10:31
+- E-commerce: invio stato non riuscito, nuovo tentativo alle 10:36 riuscito

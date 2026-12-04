@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Pagina operatore · Variante C</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 960px; box-sizing: border-box; font-family: Inter, system-ui, sans-serif; color: #1A1D21; background: #F4F5F7; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 24px; background: #FFFFFF; border-bottom: 1px solid #E3E6EA">
+    <div style="width: 28px; height: 28px; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center">G</div>
+    <span style="font-weight: 700; font-size: 15px">GRAPHIC AI</span>
+    <span style="font-size: 13px; color: #5B6470">Ufficio grafico · 3 operatori collegati</span>
+    <div style="margin-left: auto; display: flex; gap: 6px" aria-label="Operatori collegati">
+      <div style="width: 30px; height: 30px; border-radius: 999px; background: #DCE4F5; color: #1E3A8A; font-weight: 600; font-size: 12px; display: flex; align-items: center; justify-content: center">GR</div>
+      <div style="width: 30px; height: 30px; border-radius: 999px; background: #E8DDF3; color: #4B2A73; font-weight: 600; font-size: 12px; display: flex; align-items: center; justify-content: center">LM</div>
+      <div style="width: 30px; height: 30px; border-radius: 999px; background: #DDF0E6; color: #1C5E31; font-weight: 600; font-size: 12px; display: flex; align-items: center; justify-content: center">PB</div>
+    </div>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 12px; padding: 16px 20px 0">
+    <div style="flex: 1 1 160px; background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; padding: 12px 14px"><div style="font-size: 12px; color: #4A525C">In elaborazione</div><div style="font-size: 24px; font-weight: 700">4</div></div>
+    <div style="flex: 1 1 160px; background: #FFF8E6; border: 1px solid #F1D48A; border-radius: 12px; padding: 12px 14px"><div style="font-size: 12px; color: #6B4A00">Serve un'informazione</div><div style="font-size: 24px; font-weight: 700; color: #5A3E00">2</div></div>
+    <div style="flex: 1 1 160px; background: #FFF1F1; border: 1px solid #EBA9A9; border-radius: 12px; padding: 12px 14px"><div style="font-size: 12px; color: #8F1D1D">Errore</div><div style="font-size: 24px; font-weight: 700; color: #6E1414">1</div></div>
+    <div style="flex: 1 1 160px; background: #E9F6EE; border: 1px solid #A9D9B8; border-radius: 12px; padding: 12px 14px"><div style="font-size: 12px; color: #1C5E31">Pronti oggi</div><div style="font-size: 24px; font-weight: 700; color: #164D28">27</div></div>
+    <div style="flex: 1 1 160px; background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; padding: 12px 14px"><div style="font-size: 12px; color: #4A525C">Tempo medio presa in carico</div><div style="font-size: 24px; font-weight: 700">6 min</div></div>
+  </div>
+
+  <main style="flex: 1; display: flex; flex-wrap: wrap; gap: 16px; padding: 16px 20px; align-items: stretch">
+
+    <section aria-label="Coda condivisa" style="flex: 999 1 640px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #EEF0F3">
+        <span style="font-weight: 600; font-size: 14px; margin-right: 8px">Coda dell'ufficio</span>
+        <button type="button" style="border: 0; border-radius: 999px; background: #1A1D21; color: #FFFFFF; font-size: 12px; padding: 8px 12px; min-height: 36px">Da gestire</button>
+        <button type="button" style="border: 1px solid #C9CFD6; border-radius: 999px; background: #FFFFFF; font-size: 12px; padding: 8px 12px; min-height: 36px">Tutti</button>
+        <button type="button" style="border: 1px solid #C9CFD6; border-radius: 999px; background: #FFFFFF; font-size: 12px; padding: 8px 12px; min-height: 36px">Miei</button>
+        <button type="button" style="border: 1px solid #C9CFD6; border-radius: 999px; background: #FFFFFF; font-size: 12px; padding: 8px 12px; min-height: 36px">In elaborazione</button>
+        <button type="button" style="border: 1px solid #C9CFD6; border-radius: 999px; background: #FFFFFF; font-size: 12px; padding: 8px 12px; min-height: 36px">Pronti</button>
+        <span style="margin-left: auto; font-size: 12px; color: #4A525C">Origine: e-commerce, gestionale, chat</span>
+      </div>
+      <div style="overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 13px; min-width: 760px">
+          <thead>
+            <tr style="text-align: left; color: #4A525C; font-size: 12px">
+              <th style="padding: 10px 16px; font-weight: 500">File</th>
+              <th style="padding: 10px 8px; font-weight: 500">Stato</th>
+              <th style="padding: 10px 8px; font-weight: 500">Cosa serve</th>
+              <th style="padding: 10px 8px; font-weight: 500">Origine</th>
+              <th style="padding: 10px 8px; font-weight: 500">Consegna</th>
+              <th style="padding: 10px 8px; font-weight: 500">Chi</th>
+              <th style="padding: 10px 16px; font-weight: 500"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Azione</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-top: 1px solid #EEF0F3; background: #FFF6F6">
+              <td style="padding: 10px 16px"><div style="display: flex; align-items: center; gap: 10px"><div style="width: 40px; height: 30px; border-radius: 5px; background: #1F2A24"></div><div><b>Telo_Cantiere_500x200.pdf</b><div style="font-size: 12px; color: #4A525C">Edil Nord</div></div></div></td>
+              <td style="padding: 10px 8px"><span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #FDE7E7; color: #8F1D1D">Errore</span></td>
+              <td style="padding: 10px 8px">Logo a 38 ppi, font non incorporato</td>
+              <td style="padding: 10px 8px">Gestionale</td>
+              <td style="padding: 10px 8px">Domani</td>
+              <td style="padding: 10px 8px">LM</td>
+              <td style="padding: 10px 16px; text-align: right"><button type="button" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 12px; padding: 8px 12px; min-height: 36px">Apri</button></td>
+            </tr>
+            <tr style="border-top: 1px solid #EEF0F3; background: #FFFBEF">
+              <td style="padding: 10px 16px"><div style="display: flex; align-items: center; gap: 10px"><div style="width: 40px; height: 30px; border-radius: 5px; background: #2B5F8A"></div><div><b>Banner_Promo_Estate_300x100.pdf</b><div style="font-size: 12px; color: #4A525C">Rossi Arredamenti</div></div></div></td>
+              <td style="padding: 10px 8px"><span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #FFF4D6; color: #6B4A00">Informazione</span></td>
+              <td style="padding: 10px 8px">Abbondanze 0 mm: estendo lo sfondo?</td>
+              <td style="padding: 10px 8px">Chat</td>
+              <td style="padding: 10px 8px">Venerdì</td>
+              <td style="padding: 10px 8px">GR</td>
+              <td style="padding: 10px 16px; text-align: right"><button type="button" style="border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 12px; font-weight: 600; padding: 8px 12px; min-height: 36px">Approva</button></td>
+            </tr>
+            <tr style="border-top: 1px solid #EEF0F3; background: #FFFBEF">
+              <td style="padding: 10px 16px"><div style="display: flex; align-items: center; gap: 10px"><div style="width: 40px; height: 30px; border-radius: 5px; background: #C23B3B"></div><div><b>Rollup_Fiera_85x200.pdf</b><div style="font-size: 12px; color: #4A525C">Rossi Arredamenti</div></div></div></td>
+              <td style="padding: 10px 8px"><span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #FFF4D6; color: #6B4A00">Informazione</span></td>
+              <td style="padding: 10px 8px">Formato 80 × 200, ordine 85 × 200</td>
+              <td style="padding: 10px 8px">Chat</td>
+              <td style="padding: 10px 8px">Venerdì</td>
+              <td style="padding: 10px 8px; color: #4A525C">Libero</td>
+              <td style="padding: 10px 16px; text-align: right"><button type="button" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 12px; padding: 8px 12px; min-height: 36px">Prendo io</button></td>
+            </tr>
+            <sc-for list="{{ rows }}" as="r" hint-placeholder-count="6">
+              <tr style="border-top: 1px solid #EEF0F3">
+                <td style="padding: 10px 16px"><div style="display: flex; align-items: center; gap: 10px"><div style="width: 40px; height: 30px; border-radius: 5px; background: {{ r.thumb }}"></div><div><b style="font-weight: 500">{{ r.name }}</b><div style="font-size: 12px; color: #4A525C">{{ r.client }}</div></div></div></td>
+                <td style="padding: 10px 8px"><span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: {{ r.pillBg }}; color: {{ r.pillFg }}">{{ r.state }}</span></td>
+                <td style="padding: 10px 8px; color: #4A525C">{{ r.note }}</td>
+                <td style="padding: 10px 8px">{{ r.source }}</td>
+                <td style="padding: 10px 8px">{{ r.due }}</td>
+                <td style="padding: 10px 8px; color: #4A525C">Lucy</td>
+                <td style="padding: 10px 16px"></td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside style="flex: 1 1 320px; max-width: 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+      <section aria-label="Chat" style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; display: flex; flex-direction: column">
+        <div style="padding: 12px 16px; border-bottom: 1px solid #EEF0F3; font-weight: 600; font-size: 14px">Chat · Banner_Promo_Estate</div>
+        <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45">
+          <div style="align-self: flex-start; background: #F4F5F7; padding: 9px 12px; border-radius: 12px 12px 12px 4px">Abbondanze a 0 mm. Estendo lo sfondo di 30 mm per lato?</div>
+          <div style="align-self: flex-end; background: #1A1D21; color: #FFFFFF; padding: 9px 12px; border-radius: 12px 12px 4px 12px">Sì, e fai lo stesso per gli altri due banner dello stesso ordine.</div>
+        </div>
+        <div style="margin: 0 12px 12px; border: 1px solid #C9CFD6; border-radius: 10px; padding: 6px 6px 6px 12px; display: flex; align-items: center; gap: 8px">
+          <label for="msgc" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Messaggio</label>
+          <input id="msgc" type="text" placeholder="Scrivi o trascina file" style="flex: 1; border: 0; font: inherit; font-size: 13px; outline: none">
+          <button type="button" style="border: 0; border-radius: 8px; background: #1D4ED8; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Invia</button>
+        </div>
+      </section>
+      <section aria-label="Attività delle integrazioni" style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; padding: 12px 16px; font-size: 12px; line-height: 1.6">
+        <div style="font-weight: 600; font-size: 14px; margin-bottom: 6px">Dietro le quinte</div>
+        <div><span style="color: #4A525C">10:44</span> Gestionale: 3 ordini ricevuti (Bianchi Ottica)</div>
+        <div><span style="color: #4A525C">10:42</span> RIP: Pannello_Dibond inviato</div>
+        <div><span style="color: #4A525C">10:40</span> E-commerce: bozza inviata per approvazione</div>
+        <div style="color: #8F1D1D"><span style="color: #4A525C">10:31</span> E-commerce: invio stato non riuscito, nuovo tentativo alle 10:36 riuscito</div>
+      </section>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const run = { pillBg: '#EEF0F3', pillFg: '#3D4550', state: 'In corso' };
+    const ok = { pillBg: '#E3F3E8', pillFg: '#1C5E31', state: 'Pronto' };
+    return {
+      rows: [
+        { ...run, name: 'Vetrofania_Negozio_Via_Roma.pdf', client: 'Bianchi Ottica', note: 'Analisi 20%', source: 'Gestionale', due: 'Lunedì', thumb: '#7A5C99' },
+        { ...run, name: 'Forex_Insegna_120x80.pdf', client: 'Bianchi Ottica', note: 'Correzioni 55%', source: 'Gestionale', due: 'Lunedì', thumb: '#C9783A' },
+        { ...run, name: 'Adesivo_Pavimento_D60.pdf', client: 'Bianchi Ottica', note: 'Anteprima 80%', source: 'Gestionale', due: 'Lunedì', thumb: '#3C8D7E' },
+        { ...ok, name: 'Pannello_Dibond_100x70.pdf', client: 'Rossi Arredamenti', note: 'Inviato al RIP 10:42', source: 'Chat', due: 'Venerdì', thumb: '#8A3B3B' },
+        { ...ok, name: 'Striscione_Evento_400x80.pdf', client: 'Rossi Arredamenti', note: 'Inviato al RIP 10:40', source: 'Chat', due: 'Venerdì', thumb: '#2B5F8A' },
+        { ...ok, name: 'Cartello_Parcheggio_60x40.pdf', client: 'Comune di Valverde', note: 'Approvato dal cliente', source: 'E-commerce', due: 'Oggi', thumb: '#5B6470' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

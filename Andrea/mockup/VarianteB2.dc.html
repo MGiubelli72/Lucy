@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Pagina operatore · Variante B2</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#0075A8}a:hover{color:#00608A}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="position: relative; min-height: 960px; box-sizing: border-box; font-family: Inter, system-ui, sans-serif; color: #1A1D21; background: #F4F5F7; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 24px; background: #FFFFFF; border-bottom: 1px solid #E3E6EA">
+    <img src="/_blob/b7a37652fcc3da2adf9f47a1850978dd" alt="Graphic AI" style="height: 30px; width: auto; display: block">
+    <span style="font-size: 13px; color: #5B6470">Trascina file in qualunque punto della pagina</span>
+    <div role="group" aria-label="Quali lavori vedere" style="margin-left: auto; display: flex; gap: 2px; padding: 3px; border: 1px solid #C9CFD6; border-radius: 999px; background: #FFFFFF">
+      <button type="button" onClick="{{ set_miei }}" aria-pressed="{{ is_miei }}" aria-label="I miei, {{ n_miei }} da gestire" style="border: 0; border-radius: 999px; padding: 6px 8px 6px 14px; min-height: 38px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; background: {{ bg_miei }}; color: {{ fg_miei }}">I miei<span aria-hidden="true" style="font-size: 11px; font-weight: 600; min-width: 20px; padding: 2px 6px; border-radius: 999px; text-align: center; background: {{ bbg_miei }}; color: {{ bfg_miei }}">{{ n_miei }}</span></button>
+      <button type="button" onClick="{{ set_tutti }}" aria-pressed="{{ is_tutti }}" aria-label="Tutti, {{ n_tutti }} da gestire" style="border: 0; border-radius: 999px; padding: 6px 8px 6px 14px; min-height: 38px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; background: {{ bg_tutti }}; color: {{ fg_tutti }}">Tutti (ufficio)<span aria-hidden="true" style="font-size: 11px; font-weight: 600; min-width: 20px; padding: 2px 6px; border-radius: 999px; text-align: center; background: {{ bbg_tutti }}; color: {{ bfg_tutti }}">{{ n_tutti }}</span></button>
+      <button type="button" onClick="{{ set_api }}" aria-pressed="{{ is_api }}" aria-label="API, lavori arrivati in automatico, {{ n_api }} da gestire" style="border: 0; border-radius: 999px; padding: 6px 8px 6px 14px; min-height: 38px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; background: {{ bg_api }}; color: {{ fg_api }}">API<span aria-hidden="true" style="font-size: 11px; font-weight: 600; min-width: 20px; padding: 2px 6px; border-radius: 999px; text-align: center; background: {{ bbg_api }}; color: {{ bfg_api }}">{{ n_api }}</span></button>
+    </div>
+    <sc-if value="{{ showNovitaBtn }}" hint-placeholder-val="{{ true }}">
+    <button type="button" onClick="{{ openNovita }}" aria-label="Novità in prova, {{ novitaCount }} da provare" style="margin-left: 12px; border: 1px solid #C9CFD6; border-radius: 999px; background: #FFFFFF; color: #3D4550; font-size: 13px; font-weight: 600; padding: 6px 8px 6px 12px; min-height: 38px; display: flex; align-items: center; gap: 7px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4B2A73" stroke-width="1.8" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"></path><path d="M7 15h10"></path></svg>Novità in prova<span aria-hidden="true" style="font-size: 11px; font-weight: 600; min-width: 20px; padding: 2px 6px; border-radius: 999px; text-align: center; background: #E8DDF3; color: #4B2A73">{{ novitaCount }}</span></button>
+    </sc-if>
+    <div style="margin-left: 12px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #3D4550">
+      <div style="width: 30px; height: 30px; border-radius: 999px; background: #DBF4FF; color: #00608A; font-weight: 600; display: flex; align-items: center; justify-content: center">GR</div>
+      Giulia R.
+    </div>
+  </header>
+
+  <sc-if value="{{ showLicScad }}" hint-placeholder-val="{{ true }}">
+  <div role="status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 24px; background: #FFF4D6; color: #6B4A00; font-size: 13px; border-bottom: 1px solid #F0DFA8">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B4A00" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+    <span><b>La subscription scade il 27/12/2026, tra 30 giorni.</b> Le elaborazioni continuano normalmente; per il rinnovo contatta il tuo referente.</span>
+    <button type="button" onClick="{{ dismissLic }}" style="margin-left: auto; border: 1px solid #D9C27A; border-radius: 8px; background: #FFFFFF; color: #6B4A00; font-size: 12px; font-weight: 600; padding: 8px 12px; min-height: 36px">Ho capito</button>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ showLicOff }}" hint-placeholder-val="{{ false }}">
+  <div role="status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 24px; background: #FDEBD8; color: #7A3A00; font-size: 13px; border-bottom: 1px solid #F2C9A0">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7A3A00" stroke-width="1.8" aria-hidden="true"><path d="M12 3l9.5 17h-19z"></path><path d="M12 10v4M12 17.5v.5"></path></svg>
+    <span><b>La licenza non si sincronizza da 12 giorni.</b> Controlla che la PGX raggiunga internet: tra 9 giorni le elaborazioni si fermano. I file restano sul NAS dell'ufficio.</span>
+    <button type="button" onClick="{{ syncLic }}" style="margin-left: auto; border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 12px; font-weight: 600; padding: 8px 12px; min-height: 36px">Aggiorna licenza</button>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ showLicOk }}" hint-placeholder-val="{{ false }}">
+  <div role="status" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 24px; background: #DDF0E6; color: #1C5E31; font-size: 13px; border-bottom: 1px solid #B6DCC4">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1C5E31" stroke-width="2.2" aria-hidden="true"><path d="M5 12l4 4 10-10"></path></svg>
+    <span>{{ licOkText }}</span>
+  </div>
+  </sc-if>
+
+  <main style="flex: 1; display: flex; flex-wrap: wrap; gap: 16px; padding: 16px 20px; align-items: stretch">
+
+    <section aria-label="Chat" style="flex: 1 1 340px; max-width: 420px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; display: flex; flex-direction: column">
+      <div style="padding: 14px 16px; border-bottom: 1px solid #EEF0F3; font-weight: 600; font-size: 14px">Chat con Lucy</div>
+      <div style="flex: 1; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.45">
+        <div style="align-self: flex-end; max-width: 85%; background: #1A1D21; color: #FFFFFF; padding: 9px 12px; border-radius: 12px 12px 4px 12px">Controlla i 6 file di Rossi Arredamenti, PVC 510 g, occhielli ogni 50 cm.</div>
+        <div style="align-self: flex-start; max-width: 85%; background: #F4F5F7; padding: 9px 12px; border-radius: 12px 12px 12px 4px">Fatto per 4 su 6. Per gli altri due trovi le proposte al centro.</div>
+        <div style="align-self: flex-end; max-width: 85%; background: #1A1D21; color: #FFFFFF; padding: 9px 12px; border-radius: 12px 12px 4px 12px">Per Edil Nord usa sempre mesh 340 g, anche se non lo scrivono.</div>
+        <div style="align-self: flex-start; max-width: 85%; background: #F4F5F7; padding: 9px 12px; border-radius: 12px 12px 12px 4px">Ricevuto. Vuoi che lo salvi come regola per il cliente Edil Nord?
+          <div style="display: flex; gap: 6px; margin-top: 8px">
+            <button type="button" style="border: 0; border-radius: 6px; background: #0075A8; color: #FFFFFF; font-size: 12px; font-weight: 600; padding: 8px 12px; min-height: 44px">Salva regola</button>
+            <button type="button" style="border: 1px solid #C9CFD6; border-radius: 6px; background: #FFFFFF; font-size: 12px; padding: 8px 12px; min-height: 44px">Solo questa volta</button>
+          </div>
+        </div>
+      </div>
+      <div style="margin: 0 14px 14px; border: 1px solid #C9CFD6; border-radius: 10px; padding: 8px 8px 8px 12px; display: flex; align-items: center; gap: 8px">
+        <label for="msgb" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Messaggio</label>
+        <input id="msgb" type="text" placeholder="Scrivi o trascina file" style="flex: 1; border: 0; font: inherit; font-size: 13px; outline: none">
+        <button type="button" aria-label="Allega file" style="border: 0; background: transparent; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6470" stroke-width="1.8" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5 5 0 0 1-7-7L14 5.5a3.5 3.5 0 0 1 5 5L10.5 19"></path></svg></button>
+        <button type="button" style="border: 0; border-radius: 8px; background: #0075A8; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Invia</button>
+      </div>
+    </section>
+
+    <section aria-label="Da gestire" style="flex: 999 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: baseline; gap: 10px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Da gestire · {{ todoCount }}</h2>
+        <span style="font-size: 13px; color: #4A525C">{{ scopeLabel }} · ordinati per urgenza di consegna</span>
+      </div>
+
+      <sc-if value="{{ showTelo }}" hint-placeholder-val="{{ true }}">
+      <article style="background: #FFFFFF; border: 1px solid #E3E6EA; border-left-color: #E3E6EA; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+          <span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #FDE7E7; color: #8F1D1D">Errore da risolvere</span>
+          <b style="font-size: 14px">Telo_Cantiere_500x200.pdf</b>
+          <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; border: 1px solid #C9CFD6; color: #3D4550">API · Gestionale, ord. 4512</span>
+          <span style="font-size: 12px; color: #4A525C; margin-left: auto">Edil Nord · consegna domani</span>
+          <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #E8DDF3; color: #4B2A73">Luca M.</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px">
+          <div style="width: 220px; height: 88px; border-radius: 8px; background: #1F2A24; position: relative; overflow: hidden; flex: 0 0 auto">
+            <div style="position: absolute; left: 14px; top: 16px; width: 90px; height: 12px; background: #9BD18B"></div>
+            <div style="position: absolute; left: 14px; top: 38px; width: 190px; height: 36px; background: #3E5A4A"></div>
+            <div style="position: absolute; right: 10px; top: 10px; width: 34px; height: 34px; border-radius: 999px; border: 2px solid #E24B4B"></div>
+          </div>
+          <ul style="flex: 1 1 260px; margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6">
+            <li>Logo raster a <b>38 ppi</b> alla misura di stampa (minimo 72 ppi)</li>
+            <li>Font <b>Grotesk Bold</b> non incorporato</li>
+            <li>Formato e abbondanze corretti</li>
+          </ul>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button type="button" style="border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Chiedi file nuovo al cliente</button>
+          <button type="button" onClick="{{ openTelo }}" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Anteprima e versioni</button>
+          <button type="button" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Prendo io</button>
+        </div>
+      </article>
+      </sc-if>
+
+      <sc-if value="{{ showBanner }}" hint-placeholder-val="{{ true }}">
+      <article style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+          <span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #FFF4D6; color: #6B4A00">Serve un'informazione</span>
+          <b style="font-size: 14px">Banner_Promo_Estate_300x100.pdf</b>
+          <span style="font-size: 12px; color: #4A525C; margin-left: auto">Rossi Arredamenti · consegna venerdì</span>
+          <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #DBF4FF; color: #00608A">Tuo</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+          <figure style="margin: 0; display: flex; flex-direction: column; gap: 4px">
+            <div style="width: 180px; height: 60px; border-radius: 6px; background: #2B5F8A; position: relative; overflow: hidden">
+              <div style="position: absolute; left: 14px; top: 14px; width: 70px; height: 10px; background: #F2C14E"></div>
+              <div style="position: absolute; inset: 0; border: 3px dashed #E0A400"></div>
+            </div>
+            <figcaption style="font-size: 12px; color: #4A525C">Prima · abbondanza 0 mm</figcaption>
+          </figure>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5B6470" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+          <figure style="margin: 0; display: flex; flex-direction: column; gap: 4px">
+            <div style="width: 196px; height: 68px; border-radius: 6px; background: #2B5F8A; position: relative; overflow: hidden">
+              <div style="position: absolute; left: 22px; top: 18px; width: 70px; height: 10px; background: #F2C14E"></div>
+              <div style="position: absolute; inset: 7px; border: 1px solid #9CC3E6"></div>
+            </div>
+            <figcaption style="font-size: 12px; color: #4A525C">Dopo · sfondo esteso 30 mm</figcaption>
+          </figure>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button type="button" style="border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Applica la correzione</button>
+          <button type="button" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Applica a tutti i file simili (3)</button>
+          <button type="button" onClick="{{ openBanner }}" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Anteprima e versioni</button>
+        </div>
+      </article>
+      </sc-if>
+
+      <article style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; padding: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #FFF4D6; color: #6B4A00">Serve un'informazione</span>
+        <b style="font-size: 14px">Rollup_Fiera_85x200.pdf</b>
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; border: 1px solid #C9CFD6; color: #3D4550">API · E-commerce, #10477</span>
+        <span style="font-size: 13px; color: #3D4550; flex: 1 1 220px">File 80 × 200 cm, ordine 85 × 200 cm: adatto il formato?</span>
+        <button type="button" style="border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Adatta il formato</button>
+        <button type="button" onClick="{{ openRollup }}" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Anteprima e versioni</button>
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #DBF4FF; color: #00608A">Tuo</span>
+      </article>
+
+      <sc-if value="{{ showPannello }}" hint-placeholder-val="{{ true }}">
+      <article style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; padding: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #FFF4D6; color: #6B4A00">Serve un'informazione</span>
+        <b style="font-size: 14px">Pannello_Fiera_200x100.pdf</b>
+        <span style="font-size: 13px; color: #3D4550; flex: 1 1 220px">Immagini in RGB: converto in CMYK con il profilo del supporto?</span>
+        <button type="button" style="border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Converti</button>
+        <button type="button" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Prendo io</button>
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #DDF0E6; color: #1C5E31">Paolo B.</span>
+      </article>
+      </sc-if>
+
+      <sc-if value="{{ showAdesivi }}" hint-placeholder-val="{{ true }}">
+      <article style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; padding: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #FFF4D6; color: #6B4A00">Serve un'informazione</span>
+        <b style="font-size: 14px">Adesivi_Vetrina_30x30.pdf</b>
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; border: 1px solid #C9CFD6; color: #3D4550">API · E-commerce, #10482</span>
+        <span style="font-size: 13px; color: #3D4550; flex: 1 1 220px">Ordine 50 pezzi 30 × 40 cm, file 30 × 30 cm: aggiungo 5 cm di fondo sopra e sotto?</span>
+        <button type="button" style="border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Estendi fondo</button>
+        <button type="button" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Prendo io</button>
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #EEF0F3; color: #3D4550">Non assegnato</span>
+      </article>
+      </sc-if>
+    </section>
+
+    <aside aria-label="Flusso dei file" style="flex: 1 1 300px; max-width: 360px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden">
+      <div style="padding: 14px 16px; border-bottom: 1px solid #EEF0F3; font-weight: 600; font-size: 14px">In elaborazione · {{ runningCount }}</div>
+      <ul style="list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 6px">
+        <sc-for list="{{ running }}" as="f" hint-placeholder-count="4">
+          <li style="display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; background: #EEF0F3">
+            <div style="width: 34px; height: 28px; border-radius: 5px; background: {{ f.thumb }}; flex: 0 0 auto"></div>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ f.name }}</div>
+              <div style="font-size: 11px; color: #4A525C; margin-top: 2px">{{ f.via }}</div>
+              <div style="margin-top: 5px; height: 4px; border-radius: 999px; background: #D5DAE0; overflow: hidden"><div style="height: 4px; width: {{ f.pct }}; background: #5B6470"></div></div>
+            </div>
+            <span title="{{ f.owner }}" style="font-size: 11px; font-weight: 600; width: 26px; height: 26px; border-radius: 999px; background: {{ f.ownerBg }}; color: {{ f.ownerFg }}; display: flex; align-items: center; justify-content: center; flex: 0 0 auto">{{ f.ini }}</span>
+          </li>
+        </sc-for>
+      </ul>
+      <div style="padding: 12px 16px; border-top: 1px solid #EEF0F3; border-bottom: 1px solid #EEF0F3; display: flex; align-items: center; gap: 8px">
+        <span style="font-weight: 600; font-size: 14px">Pronti oggi · {{ doneCount }}</span>
+        <span style="margin-left: auto; font-size: 12px; color: #4A525C">ultimi 6</span>
+      </div>
+      <ul style="list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 2px">
+        <sc-for list="{{ done }}" as="f" hint-placeholder-count="6">
+          <li style="display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 12px">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1C7A3E" stroke-width="2.6" role="img" aria-label="Pronto"><path d="M5 12l4 4 10-10"></path></svg>
+            <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ f.name }}</span>
+            <span style="color: #4A525C">{{ f.meta }}</span>
+          </li>
+        </sc-for>
+      </ul>
+      <a href="#" style="margin-top: auto; padding: 12px 16px; font-size: 13px; border-top: 1px solid #EEF0F3">Vedi tutti i pronti</a>
+    </aside>
+  </main>
+
+  <sc-if value="{{ hasOpen }}" hint-placeholder-val="{{ true }}">
+  <div role="dialog" aria-modal="true" aria-label="Dettaglio di {{ dName }}" style="position: absolute; inset: 0; z-index: 10; background: rgba(26,29,33,0.5); padding: 20px; box-sizing: border-box; display: flex">
+    <div style="flex: 1; min-width: 0; background: #FFFFFF; border-radius: 14px; display: flex; flex-direction: column; overflow: hidden">
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #E3E6EA">
+        <button type="button" onClick="{{ close }}" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 8px 12px; min-height: 40px">← Torna alla coda</button>
+        <b style="font-size: 15px">{{ dName }}</b>
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: {{ dStatusBg }}; color: {{ dStatusFg }}">{{ dStatus }}</span>
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; border: 1px solid #C9CFD6; color: #3D4550">{{ dSrc }}</span>
+        <span style="margin-left: auto; font-size: 13px; color: #4A525C">{{ dSize }}</span>
+        <button type="button" onClick="{{ close }}" aria-label="Chiudi" style="border: 0; background: transparent; width: 40px; height: 40px; font-size: 20px; color: #3D4550">×</button>
+      </div>
+
+      <div style="flex: 1; min-height: 0; display: flex">
+        <section aria-label="Anteprima" style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: #F4F5F7">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 16px; background: #FFFFFF; border-bottom: 1px solid #E3E6EA">
+            <span style="font-size: 12px; color: #4A525C; margin-right: 4px">Guide</span>
+            <sc-for list="{{ layerBtns }}" as="b" hint-placeholder-count="5">
+              <button type="button" onClick="{{ b.onClick }}" aria-pressed="{{ b.on }}" aria-disabled="{{ b.disabled }}" style="display: flex; align-items: center; gap: 6px; border: 1px solid {{ b.border }}; border-radius: 999px; background: {{ b.bg }}; color: {{ b.fg }}; font-size: 12px; font-weight: 600; padding: 6px 11px; min-height: 34px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: {{ b.swatch }}"></span>{{ b.label }}</button>
+            </sc-for>
+            <div role="group" aria-label="Zoom" style="margin-left: auto; display: flex; gap: 2px; padding: 2px; border: 1px solid #C9CFD6; border-radius: 8px">
+              <sc-for list="{{ zoomBtns }}" as="z" hint-placeholder-count="3">
+                <button type="button" onClick="{{ z.onClick }}" aria-pressed="{{ z.on }}" style="border: 0; border-radius: 6px; background: {{ z.bg }}; color: {{ z.fg }}; font-size: 12px; font-weight: 600; padding: 6px 10px; min-height: 32px">{{ z.label }}</button>
+              </sc-for>
+            </div>
+          </div>
+
+          <sc-if value="{{ notCurrent }}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 16px; background: #FFF4D6; color: #6B4A00; font-size: 13px">
+              <span>Stai guardando <b>{{ viewTag }}</b>, non la versione attuale ({{ curTag }}).</span>
+              <button type="button" onClick="{{ actViewed }}" style="margin-left: auto; border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 12px; font-weight: 600; padding: 8px 12px; min-height: 36px">{{ actViewedLabel }}</button>
+              <button type="button" onClick="{{ backToCurrent }}" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 12px; padding: 8px 12px; min-height: 36px">Torna alla attuale</button>
+            </div>
+          </sc-if>
+
+          <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 24px; background-color: #E9EBEE; background-image: linear-gradient(45deg, #DDE0E4 25%, transparent 25%, transparent 75%, #DDE0E4 75%), linear-gradient(45deg, #DDE0E4 25%, transparent 25%, transparent 75%, #DDE0E4 75%); background-size: 20px 20px; background-position: 0 0, 10px 10px">
+            <div style="position: relative; width: {{ cW }}; height: {{ cH }}; flex: 0 0 auto; transform: {{ zoomT }}; transform-origin: {{ zoomO }}; background: #FFFFFF; box-shadow: 0 2px 10px rgba(0,0,0,0.12); outline: {{ bleedOutline }}; outline-offset: 0">
+              <sc-for list="{{ art }}" as="a" hint-placeholder-count="3">
+                <div style="position: absolute; left: {{ a.l }}; top: {{ a.t }}; width: {{ a.w }}; height: {{ a.h }}; background: {{ a.bg }}; border-radius: {{ a.r }}"></div>
+              </sc-for>
+              <sc-for list="{{ bands }}" as="m" hint-placeholder-count="0">
+                <div style="position: absolute; left: {{ m.l }}; top: {{ m.t }}; width: {{ m.w }}; height: {{ m.h }}; background: repeating-linear-gradient(45deg, rgba(226,75,75,0.55) 0 6px, rgba(255,255,255,0.7) 6px 12px)"></div>
+              </sc-for>
+              <sc-if value="{{ showTrim }}" hint-placeholder-val="{{ true }}">
+                <div style="position: absolute; left: {{ trimL }}; top: {{ trimT }}; right: {{ trimL }}; bottom: {{ trimT }}; border: 1.5px solid #1A1D21"></div>
+              </sc-if>
+              <sc-if value="{{ showSafe }}" hint-placeholder-val="{{ true }}">
+                <div style="position: absolute; left: {{ safeL }}; top: {{ safeT }}; right: {{ safeL }}; bottom: {{ safeB }}; border: 1.5px dashed #00AAF4"></div>
+              </sc-if>
+              <sc-for list="{{ grommets }}" as="g" hint-placeholder-count="0">
+                <div style="position: absolute; left: {{ g.l }}; top: {{ g.t }}; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 999px; border: 2px solid #C9783A; background: #FFFFFF; box-sizing: border-box"></div>
+              </sc-for>
+              <sc-for list="{{ issues }}" as="i" hint-placeholder-count="0">
+                <div style="position: absolute; left: {{ i.l }}; top: {{ i.t }}; width: {{ i.w }}; height: {{ i.h }}; border: 2.5px solid #E24B4B; border-radius: 6px; box-sizing: border-box">
+                  <span style="position: absolute; left: -2px; top: 100%; margin-top: 4px; white-space: nowrap; font-size: 11px; font-weight: 600; background: #8F1D1D; color: #FFFFFF; padding: 2px 6px; border-radius: 4px">{{ i.label }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 14px; padding: 8px 16px; background: #FFFFFF; border-top: 1px solid #E3E6EA; font-size: 12px; color: #3D4550">
+            <span><b>{{ viewTag }}</b> · {{ viewTitle }}</span>
+            <span style="margin-left: auto">{{ legend }}</span>
+          </div>
+        </section>
+
+        <aside style="flex: 0 0 380px; border-left: 1px solid #E3E6EA; overflow: auto; display: flex; flex-direction: column">
+          <div style="padding: 14px 16px; border-bottom: 1px solid #EEF0F3">
+            <div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px">
+              <h3 style="margin: 0; font-size: 14px; font-weight: 600">Scheda d'ordine</h3>
+              <span style="font-size: 12px; color: #4A525C">{{ orderSrc }}</span>
+            </div>
+            <sc-if value="{{ isApi }}" hint-placeholder-val="{{ true }}">
+              <dl style="margin: 0; display: flex; flex-direction: column; gap: 0; font-size: 13px">
+                <sc-for list="{{ orderRows }}" as="o" hint-placeholder-count="7">
+                  <div style="display: flex; gap: 10px; padding: 7px 8px; border-radius: 6px; background: {{ o.bg }}">
+                    <dt style="flex: 0 0 92px; color: #4A525C">{{ o.label }}</dt>
+                    <dd style="margin: 0; flex: 1; min-width: 0"><div style="font-weight: 500">{{ o.value }}</div><div style="font-size: 12px; color: {{ o.noteFg }}">{{ o.note }}</div></dd>
+                  </div>
+                </sc-for>
+              </dl>
+            </sc-if>
+            <sc-if value="{{ notApi }}" hint-placeholder-val="{{ false }}">
+              <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #3D4550; background: #F4F5F7; border-radius: 8px; padding: 10px 12px">File caricato a mano: non c'è un ordine collegato. Le indicazioni arrivano dalla chat con Lucy.</p>
+            </sc-if>
+          </div>
+
+          <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+            <h3 style="margin: 0 0 2px; font-size: 14px; font-weight: 600">Versioni</h3>
+            <sc-for list="{{ versions }}" as="v" hint-placeholder-count="2">
+              <div style="border: 1px solid {{ v.border }}; border-radius: 10px; padding: 10px 12px; background: {{ v.bg }}; display: flex; flex-direction: column; gap: 6px">
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <b style="font-size: 13px">{{ v.tag }}</b>
+                  <span style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: {{ v.stBg }}; color: {{ v.stFg }}">{{ v.status }}</span>
+                  <span style="margin-left: auto; font-size: 12px; color: #4A525C">{{ v.who }} · {{ v.time }}</span>
+                </div>
+                <div style="font-size: 13px; line-height: 1.4">{{ v.title }}</div>
+                <div style="display: flex; gap: 6px">
+                  <button type="button" onClick="{{ v.onView }}" aria-pressed="{{ v.viewing }}" style="border: 1px solid #C9CFD6; border-radius: 8px; background: {{ v.viewBg }}; font-size: 12px; padding: 7px 11px; min-height: 36px">{{ v.viewLabel }}</button>
+                  <sc-if value="{{ v.canAct }}" hint-placeholder-val="{{ false }}">
+                    <button type="button" onClick="{{ v.onAct }}" style="border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 12px; font-weight: 600; padding: 7px 11px; min-height: 36px">{{ v.actLabel }}</button>
+                  </sc-if>
+                </div>
+              </div>
+            </sc-for>
+            <p style="margin: 4px 0 0; font-size: 12px; color: #4A525C; line-height: 1.45">L'originale del cliente resta sempre salvato. Ogni modifica di Lucy si può annullare.</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ showNovita }}" hint-placeholder-val="{{ false }}">
+  <div role="dialog" aria-modal="true" aria-label="Novità in prova" style="position: absolute; inset: 0; z-index: 10; background: rgba(26,29,33,0.5); padding: 20px; box-sizing: border-box; display: flex">
+    <div style="flex: 1; min-width: 0; background: #FFFFFF; border-radius: 14px; display: flex; flex-direction: column; overflow: hidden">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #E3E6EA">
+        <button type="button" onClick="{{ close }}" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 8px 12px; min-height: 40px">← Torna alla coda</button>
+        <b style="font-size: 15px">Novità in prova</b>
+        <span style="font-size: 13px; color: #4A525C">Le provi tu prima che arrivino a tutti. Lucy suggerisce, decidi sempre tu.</span>
+        <button type="button" onClick="{{ close }}" aria-label="Chiudi" style="margin-left: auto; border: 0; background: transparent; width: 40px; height: 40px; font-size: 20px; color: #3D4550">×</button>
+      </div>
+      <div style="flex: 1; min-height: 0; overflow: auto; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; padding: 16px; background: #F4F5F7">
+        <div style="flex: 999 1 620px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+          <sc-for list="{{ novita }}" as="n" hint-placeholder-count="2">
+          <article style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+              <span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #E8DDF3; color: #4B2A73">In prova · v{{ n.ver }}</span>
+              <b style="font-size: 15px">{{ n.name }}</b>
+              <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; border: 1px solid #C9CFD6; color: #3D4550">Modalità: suggerisce</span>
+              <span style="margin-left: auto; font-size: 12px; color: #4A525C">Prova fino al {{ n.until }}</span>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 16px">
+              <dl style="flex: 1 1 320px; margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.45">
+                <div><dt style="font-size: 12px; color: #4A525C">Cosa fa</dt><dd style="margin: 2px 0 0">{{ n.cosa }}</dd></div>
+                <div><dt style="font-size: 12px; color: #4A525C">Su quali lavori</dt><dd style="margin: 2px 0 0">{{ n.lavori }}</dd></div>
+                <div><dt style="font-size: 12px; color: #4A525C">Come si usa</dt><dd style="margin: 2px 0 0">{{ n.istruzioni }}</dd></div>
+                <div><dt style="font-size: 12px; color: #4A525C">Cosa controllare</dt><dd style="margin: 2px 0 0; font-weight: 500">{{ n.controllo }}</dd></div>
+              </dl>
+              <figure style="flex: 0 0 auto; margin: 0; display: flex; flex-direction: column; gap: 6px">
+                <div style="display: flex; align-items: center; gap: 8px">
+                  <div style="width: 120px; height: 72px; border-radius: 6px; background: {{ n.bg }}; position: relative; overflow: hidden">
+                    <div style="position: absolute; left: 12%; top: 22%; width: 56%; height: 16%; background: {{ n.fg }}"></div>
+                  </div>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6470" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+                  <div style="width: 120px; height: 72px; border-radius: 6px; background: {{ n.bg }}; position: relative; overflow: hidden">
+                    <div style="position: absolute; left: 12%; top: 22%; width: 56%; height: 16%; background: {{ n.fg }}"></div>
+                    <sc-for list="{{ n.marks }}" as="m" hint-placeholder-count="4">
+                      <div style="position: absolute; left: {{ m.l }}; top: {{ m.t }}; width: {{ m.w }}; height: {{ m.h }}; margin: {{ m.mg }}; border: 2px solid {{ m.c }}; border-radius: {{ m.r }}; box-sizing: border-box"></div>
+                    </sc-for>
+                  </div>
+                </div>
+                <figcaption style="font-size: 12px; color: #4A525C">Esempio su un file di prova della sede</figcaption>
+              </figure>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid #EEF0F3">
+              <span style="font-size: 13px; font-weight: 600">Attiva su</span>
+              <div role="group" aria-label="Dove attivarla" style="display: flex; gap: 2px; padding: 3px; border: 1px solid #C9CFD6; border-radius: 999px">
+                <sc-for list="{{ n.scopes }}" as="s" hint-placeholder-count="3">
+                  <button type="button" onClick="{{ s.onClick }}" aria-pressed="{{ s.on }}" style="border: 0; border-radius: 999px; padding: 6px 12px; min-height: 34px; font-size: 12px; font-weight: 600; background: {{ s.bg }}; color: {{ s.fg }}">{{ s.label }}</button>
+                </sc-for>
+              </div>
+              <span style="font-size: 13px; color: #3D4550">{{ n.scopeText }}</span>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+              <span style="font-size: 13px; font-weight: 600">Com'è andata?</span>
+              <sc-for list="{{ n.esiti }}" as="e" hint-placeholder-count="3">
+                <button type="button" onClick="{{ e.onClick }}" aria-pressed="{{ e.on }}" style="border: 1px solid {{ e.border }}; border-radius: 8px; background: {{ e.bg }}; color: {{ e.fg }}; font-size: 13px; font-weight: 600; padding: 9px 14px; min-height: 44px">{{ e.label }}</button>
+              </sc-for>
+            </div>
+            <sc-if value="{{ n.showForm }}" hint-placeholder-val="{{ false }}">
+            <form style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 10px; background: #F4F5F7">
+              <b style="font-size: 13px">Segnala l'imperfezione</b>
+              <div style="display: flex; flex-wrap: wrap; gap: 10px">
+                <label style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #3D4550">Tipo
+                  <select style="font: inherit; font-size: 13px; padding: 8px; min-height: 40px; border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF">
+                    <option>Avviso sbagliato o di troppo</option>
+                    <option>Correzione sbagliata</option>
+                    <option>Manca un caso</option>
+                    <option>Troppo lenta</option>
+                    <option>Altro</option>
+                  </select>
+                </label>
+                <label style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #3D4550">Gravità
+                  <select style="font: inherit; font-size: 13px; padding: 8px; min-height: 40px; border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF">
+                    <option>Bassa: si sistema in un attimo</option>
+                    <option>Media: fa perdere tempo</option>
+                    <option>Alta: avrebbe rovinato la stampa</option>
+                  </select>
+                </label>
+                <label style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #3D4550">Lavoro di riferimento
+                  <select style="font: inherit; font-size: 13px; padding: 8px; min-height: 40px; border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF">
+                    <option>Rollup_Fiera_85x200.pdf</option>
+                    <option>Totem_Ingresso_80x180.pdf</option>
+                    <option>Telo_Cantiere_500x200.pdf</option>
+                  </select>
+                </label>
+              </div>
+              <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #3D4550">Cosa è successo
+                <textarea rows="2" placeholder="Es. l'avviso compare anche se in basso c'è solo lo sfondo" style="font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid #C9CFD6; border-radius: 8px; resize: vertical"></textarea>
+              </label>
+              <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+                <button type="button" onClick="{{ n.onSend }}" style="border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Invia segnalazione</button>
+                <span style="font-size: 12px; color: #4A525C">Alla sede arrivano tipo, gravità, descrizione, numeri del controllo e versione. Il file resta qui.</span>
+              </div>
+            </form>
+            </sc-if>
+            <sc-if value="{{ n.showThanks }}" hint-placeholder-val="{{ false }}">
+              <p role="status" style="margin: 0; font-size: 13px; padding: 10px 12px; border-radius: 8px; background: #DDF0E6; color: #1C5E31">{{ n.thanks }}</p>
+            </sc-if>
+          </article>
+          </sc-for>
+        </div>
+        <aside style="flex: 1 1 300px; max-width: 380px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+          <section style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; overflow: hidden">
+            <h3 style="margin: 0; padding: 14px 16px; border-bottom: 1px solid #EEF0F3; font-size: 14px; font-weight: 600">Le tue segnalazioni</h3>
+            <ul style="list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 6px">
+              <sc-for list="{{ reports }}" as="r" hint-placeholder-count="3">
+                <li style="padding: 10px; border-radius: 8px; background: #F4F5F7; display: flex; flex-direction: column; gap: 6px">
+                  <span style="font-size: 13px; line-height: 1.4">{{ r.title }}</span>
+                  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+                    <span style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: {{ r.bg }}; color: {{ r.fg }}">{{ r.status }}</span>
+                    <span style="margin-left: auto; font-size: 12px; color: #4A525C">{{ r.meta }}</span>
+                  </div>
+                </li>
+              </sc-for>
+            </ul>
+          </section>
+          <section style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; padding: 14px 16px; font-size: 13px; line-height: 1.5; color: #3D4550">
+            <h3 style="margin: 0 0 6px; font-size: 14px; font-weight: 600; color: #1A1D21">Come funziona</h3>
+            <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px">
+              <li>Una novità diventa per tutti solo dopo la vostra prova e la validazione del team.</li>
+              <li>Ogni segnalazione ti mostra a che punto è; la versione corretta torna qui in prova.</li>
+              <li>Se il team deve vedere un file, ti chiede il permesso e lo guarda sulla vostra PGX, senza scaricarlo.</li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ showLicBlock }}" hint-placeholder-val="{{ false }}">
+  <div role="dialog" aria-modal="true" aria-labelledby="licblock-t" style="position: absolute; inset: 0; z-index: 20; background: rgba(26,29,33,0.72); padding: 24px; box-sizing: border-box; display: flex; align-items: center; justify-content: center">
+    <div style="width: 580px; max-width: 100%; background: #FFFFFF; border-radius: 14px; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+      <span style="align-self: flex-start; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #FDE7E7; color: #8F1D1D">Elaborazioni sospese</span>
+      <h2 id="licblock-t" style="margin: 0; font-size: 22px; font-weight: 700; line-height: 1.25">La licenza non si sincronizza da 21 giorni</h2>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #3D4550">Le nuove elaborazioni sono ferme finché la PGX non si collega al portale licenze. I file e i risultati sono al sicuro sul NAS dell'ufficio.</p>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; background: #F4F5F7">
+        <b style="font-size: 14px">1. Aggiorna la licenza</b>
+        <span style="font-size: 13px; line-height: 1.45; color: #3D4550">Se l'assistenza ha già abilitato lo sblocco, la PGX lo riceve dal portale e riparte per 7 giorni.</span>
+        <button type="button" onClick="{{ unlockPortale }}" style="align-self: flex-start; border: 0; border-radius: 8px; background: #0075A8; color: #FFFFFF; font-size: 14px; font-weight: 600; padding: 11px 18px; min-height: 44px">Aggiorna licenza</button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 10px; border: 1px solid #E3E6EA">
+        <b style="font-size: 14px">2. Se la rete non funziona</b>
+        <span style="font-size: 13px; line-height: 1.45; color: #3D4550">Chiama l'assistenza al [NUMERO ASSISTENZA] e inserisci il codice che ti dettano. Vale solo per questa PGX.</span>
+        <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px">
+          <label style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #3D4550">Codice di sblocco
+            <input type="text" placeholder="Es. 7K4Q-92MD" style="font: inherit; font-size: 15px; letter-spacing: 0.08em; padding: 10px; min-height: 44px; box-sizing: border-box; border: 1px solid #C9CFD6; border-radius: 8px">
+          </label>
+          <button type="button" onClick="{{ unlockCodice }}" style="border: 1px solid #1A1D21; border-radius: 8px; background: #FFFFFF; color: #1A1D21; font-size: 14px; font-weight: 600; padding: 10px 16px; min-height: 44px">Sblocca</button>
+        </div>
+      </div>
+      <p style="margin: 0; font-size: 12px; color: #4A525C">PGX-0417 · ultima sincronizzazione 06/11/2026 alle 18:40 · versione 1.0.3</p>
+    </div>
+  </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"defaultFilter":{"editor":"enum","options":["miei","tutti","api"],"default":"miei"},"defaultOpen":{"editor":"enum","options":["telo","rollup","banner","novita","none"],"default":"telo"},"licenza":{"editor":"enum","options":["ok","scadenza","offline","bloccata"],"default":"scadenza"},"partner":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const filter = (this.state && this.state.filter) || this.props.defaultFilter || 'miei';
+    const P = {
+      GR: { owner: 'Giulia R. (tu)', ini: 'GR', ownerBg: '#DBF4FF', ownerFg: '#00608A', mine: true },
+      LM: { owner: 'Luca M.', ini: 'LM', ownerBg: '#E8DDF3', ownerFg: '#4B2A73', mine: false },
+      PB: { owner: 'Paolo B.', ini: 'PB', ownerBg: '#DDF0E6', ownerFg: '#1C5E31', mine: false },
+      NA: { owner: 'Non assegnato', ini: '—', ownerBg: '#EEF0F3', ownerFg: '#3D4550', mine: false }
+    };
+    const running = [
+      { name: 'Vetrofania_Negozio_Via_Roma.pdf', pct: '20%', thumb: '#7A5C99', src: '', ...P.GR },
+      { name: 'Etichette_Vetrina_Saldi.pdf', pct: '35%', thumb: '#9A4A6B', src: 'E-commerce', ...P.NA },
+      { name: 'Forex_Insegna_120x80.pdf', pct: '55%', thumb: '#C9783A', src: 'Gestionale', ...P.GR },
+      { name: 'Adesivo_Pavimento_D60.pdf', pct: '80%', thumb: '#3C8D7E', src: '', ...P.PB },
+      { name: 'Bandiera_Goccia_300.pdf', pct: '5%', thumb: '#2F4F8F', src: 'E-commerce', ...P.GR },
+      { name: 'Telo_Ponteggio_800x300.pdf', pct: '60%', thumb: '#4E5A3A', src: 'Gestionale', ...P.LM }
+    ];
+    const done = [
+      { name: 'Pannello_Dibond_100x70.pdf', time: '10:42', src: 'E-commerce', ...P.GR },
+      { name: 'Insegna_Luminosa_200x50.pdf', time: '10:41', src: '', ...P.PB },
+      { name: 'Striscione_Evento_400x80.pdf', time: '10:40', src: 'Gestionale', ...P.GR },
+      { name: 'Manifesto_6x3_Saldi.pdf', time: '10:39', src: '', ...P.GR },
+      { name: 'Totem_Ingresso_80x180.pdf', time: '10:38', src: 'E-commerce', ...P.GR },
+      { name: 'Wall_Paper_Ufficio_350x270.pdf', time: '10:33', src: 'Gestionale', ...P.LM },
+      { name: 'Cartello_Parcheggio_60x40.pdf', time: '10:21', src: 'E-commerce', ...P.PB },
+      { name: 'Insegna_Bandiera_D50.pdf', time: '10:15', src: '', ...P.GR }
+    ];
+    const keep = (x) => filter === 'tutti' ? true : filter === 'api' ? !!x.src : x.mine;
+    const r = running.filter(keep).map((x) => ({ ...x, via: x.src ? 'API · ' + x.src : 'Caricato a mano' }));
+    const d = done.filter(keep).map((x) => ({ ...x, meta: x.ini + (x.src ? ' · API' : '') + ' · ' + x.time }));
+    // Da gestire: Telo (LM, API), Banner (GR), Rollup (GR, API), Pannello (PB), Adesivi (non assegnato, API)
+    const todo = { miei: 2, tutti: 5, api: 3 };
+    const out = {
+      showTelo: filter !== 'miei',
+      showBanner: filter !== 'api',
+      showPannello: filter === 'tutti',
+      showAdesivi: filter !== 'miei',
+      scopeLabel: { miei: 'i tuoi lavori', tutti: "tutto l'ufficio", api: 'arrivati in automatico da gestionale ed e-commerce' }[filter],
+      todoCount: todo[filter],
+      running: r,
+      runningCount: r.length,
+      done: d.slice(0, 6),
+      doneCount: { miei: 27, tutti: 41, api: 24 }[filter]
+    };
+    for (const k of ['miei', 'tutti', 'api']) {
+      const on = filter === k;
+      out['set_' + k] = () => this.setState({ filter: k });
+      out['is_' + k] = on;
+      out['bg_' + k] = on ? '#0075A8' : 'transparent';
+      out['fg_' + k] = on ? '#FFFFFF' : '#3D4550';
+      out['bbg_' + k] = on ? '#DBF4FF' : '#EEF0F3';
+      out['bfg_' + k] = on ? '#00608A' : '#3D4550';
+      out['n_' + k] = todo[k];
+    }
+
+    // ---- Dettaglio file: anteprima, scheda d'ordine, versioni ----
+    const st = this.state || {};
+    const openId = st.open !== undefined ? st.open : (this.props.defaultOpen || 'telo');
+    const F = {
+      telo: {
+        name: 'Telo_Cantiere_500x200.pdf', src: 'API · Gestionale, ord. 4512', api: true, w: 500, h: 200, b: 3, safe: 5, safeBottom: 5, grommetStep: 50,
+        status: 'Errore da risolvere', stBg: '#FDE7E7', stFg: '#8F1D1D', origin: '78% 18%',
+        orderSrc: 'dal gestionale · ordine 4512 del 24/11',
+        rows: [
+          ['Cliente', 'Edil Nord', '', 'ok'],
+          ['Misura', '500 × 200 cm', 'File 500 × 200 cm', 'ok'],
+          ['Supporto', 'Mesh 340 g', 'File preparato per PVC 510: profilo corretto nella v2', 'info'],
+          ['Quantità', '2 pezzi', '', 'ok'],
+          ['Finiture', 'Occhielli ogni 50 cm, orlo perimetrale', 'Segni occhielli aggiunti nella v2', 'ok'],
+          ['Grafica', 'Logo a 38 ppi alla misura', 'Sotto il minimo di 72 ppi: serve un file nuovo', 'warn'],
+          ['In stampa', 'Oggi 14:00 · HP Latex 800W', '', 'ok'],
+          ['Consegna', 'Giovedì 26/11', '', 'ok']
+        ],
+        versions: [
+          { tag: 'v1', title: 'Originale ricevuto dal gestionale', who: 'Cliente', time: '09:12', kind: 'orig', art: [['0%','0%','100%','100%','#1F2A24','0'],['6%','10%','30%','14%','#9BD18B','2px'],['6%','36%','88%','40%','#3E5A4A','2px'],['80%','8%','12%','26%','#C9D6CE','999px']], missing: false, marks: false },
+          { tag: 'v2', title: 'Lucy: profilo Mesh 340 (regola Edil Nord) e segni occhielli ogni 50 cm', who: 'Lucy', time: '09:13', kind: 'lucy', art: [['0%','0%','100%','100%','#1F2A24','0'],['6%','10%','30%','14%','#9BD18B','2px'],['6%','36%','88%','40%','#3E5A4A','2px'],['80%','8%','12%','26%','#C9D6CE','999px']], missing: false, marks: true }
+        ],
+        cur: 1,
+        issues: [['79%','6%','14%','30%','Logo 38 ppi']]
+      },
+      banner: {
+        name: 'Banner_Promo_Estate_300x100.pdf', src: 'Caricato a mano', api: false, w: 300, h: 100, b: 3, safe: 3, safeBottom: 3, grommetStep: 50,
+        status: "Serve un'informazione", stBg: '#FFF4D6', stFg: '#6B4A00', origin: '0% 0%',
+        orderSrc: 'nessun ordine collegato',
+        rows: [],
+        versions: [
+          { tag: 'v1', title: 'Originale caricato da Giulia in chat', who: 'Giulia R.', time: '09:50', kind: 'orig', art: [['0.98%','2.83%','98.04%','94.34%','#2B5F8A','0'],['12%','30%','26%','12%','#F2C14E','2px'],['12%','50%','40%','8%','#9CC3E6','2px']], missing: true, marks: false },
+          { tag: 'v2', title: 'Proposta di Lucy: sfondo esteso di 30 mm su tutti i lati', who: 'Lucy', time: '09:51', kind: 'prop', art: [['0%','0%','100%','100%','#2B5F8A','0'],['12%','30%','26%','12%','#F2C14E','2px'],['12%','50%','40%','8%','#9CC3E6','2px']], missing: false, marks: false }
+        ],
+        cur: 0,
+        issues: []
+      },
+      rollup: {
+        name: 'Rollup_Fiera_85x200.pdf', src: 'API · E-commerce, #10477', api: true, w: 85, h: 200, b: 1, safe: 3, safeBottom: 12, grommetStep: 0,
+        status: "Serve un'informazione", stBg: '#FFF4D6', stFg: '#6B4A00', origin: '50% 100%',
+        orderSrc: "dall'e-commerce · ordine #10477 del 25/11",
+        rows: [
+          ['Cliente', 'Studio Bianchi', '', 'ok'],
+          ['Misura', '85 × 200 cm', 'File 80 × 200 cm: mancano 5 cm in larghezza', 'warn'],
+          ['Supporto', 'PET 210 µm antiarricciamento', '', 'ok'],
+          ['Quantità', '1 pezzo con struttura', '', 'ok'],
+          ['Finiture', 'Nessuna · 10 cm in basso nascosti nella base', 'Zona sicura in basso alzata a 12 cm', 'info'],
+          ['In stampa', 'Domani 09:00 · Epson SureColor', '', 'ok'],
+          ['Consegna', 'Venerdì 27/11', '', 'ok']
+        ],
+        versions: [
+          { tag: 'v1', title: 'Originale ricevuto dall\'e-commerce (80 × 200 cm)', who: 'Cliente', time: '10:20', kind: 'orig', art: [['4.02%','0.5%','91.95%','99%','#7A2E3B','0'],['14%','10%','70%','20%','#F4E3C1','4px'],['14%','40%','70%','30%','#B85C6B','4px']], missing: true, marks: false },
+          { tag: 'v2', title: 'Proposta di Lucy: formato adattato all'ordine', who: 'Lucy', time: '10:21', kind: 'prop', art: [['0%','0%','100%','100%','#7A2E3B','0'],['12%','10%','74%','20%','#F4E3C1','4px'],['12%','40%','74%','30%','#B85C6B','4px']], missing: false, marks: false }
+        ],
+        cur: 0,
+        issues: []
+      }
+    };
+    const f = F[openId];
+    const L = st.layers || { bleed: true, trim: true, safe: true, grom: true, iss: true };
+    const zoom = st.zoom || 'fit';
+    if (f) {
+      const cur = (st.cur && st.cur[openId] !== undefined) ? st.cur[openId] : f.cur;
+      const vi = (st.view && st.view[openId] !== undefined) ? st.view[openId] : cur;
+      const v = f.versions[vi];
+      const W = f.w + 2 * f.b, H = f.h + 2 * f.b;
+      const k = Math.min(820 / W, 470 / H);
+      const pct = (x, tot) => (x / tot * 100).toFixed(2) + '%';
+      const setCur = (i) => this.setState({ cur: { ...(st.cur || {}), [openId]: i }, view: { ...(st.view || {}), [openId]: i } });
+      const setView = (i) => this.setState({ view: { ...(st.view || {}), [openId]: i } });
+      const actFor = (i) => {
+        const x = f.versions[i];
+        if (i === cur) return null;
+        if (x.kind === 'prop' && i > cur) return 'Applica questa proposta';
+        return i < cur ? 'Ripristina questa versione' : 'Riporta a questa versione';
+      };
+      const grom = [];
+      if (L.grom && f.grommetStep && v.marks) {
+        const ins = 2.5;
+        for (let x = 0; x <= f.w; x += f.grommetStep) {
+          const gx = Math.min(Math.max(x, ins), f.w - ins) + f.b;
+          grom.push({ l: pct(gx, W), t: pct(f.b + ins, H) }, { l: pct(gx, W), t: pct(f.b + f.h - ins, H) });
+        }
+        for (let y = f.grommetStep; y < f.h; y += f.grommetStep) {
+          grom.push({ l: pct(f.b + ins, W), t: pct(y + f.b, H) }, { l: pct(f.b + f.w - ins, W), t: pct(y + f.b, H) });
+        }
+      }
+      const bx = pct(f.b, W), by = pct(f.b, H);
+      const bands = (L.bleed && v.missing) ? [
+        { l: '0%', t: '0%', w: '100%', h: by }, { l: '0%', t: 'calc(100% - ' + by + ')', w: '100%', h: by },
+        { l: '0%', t: '0%', w: bx, h: '100%' }, { l: 'calc(100% - ' + bx + ')', t: '0%', w: bx, h: '100%' }
+      ] : [];
+      const layerDefs = [
+        ['bleed', 'Abbondanza', '#E24B4B', true],
+        ['trim', 'Taglio', '#1A1D21', true],
+        ['safe', 'Zona sicura', '#00AAF4', true],
+        ['grom', f.grommetStep ? 'Occhielli' : 'Occhielli (non previsti)', '#C9783A', !!f.grommetStep],
+        ['iss', 'Problemi', '#8F1D1D', f.issues.length > 0]
+      ];
+      const stMap = { orig: ['Originale', '#EEF0F3', '#3D4550'], lucy: ['Modifica Lucy', '#DBF4FF', '#00608A'], prop: ['Proposta', '#FFF4D6', '#6B4A00'] };
+      const act = actFor(vi);
+      Object.assign(out, {
+        hasOpen: true,
+        close: () => this.setState({ open: 'none' }),
+        dName: f.name, dSrc: f.src, dStatus: f.status, dStatusBg: f.stBg, dStatusFg: f.stFg,
+        dSize: f.w + ' × ' + f.h + ' cm · abbondanza ' + (f.b * 10) + ' mm',
+        layerBtns: layerDefs.map(([key, label, sw, enabled]) => {
+          const on = enabled && !!L[key];
+          return { label, on, disabled: !enabled, swatch: enabled ? sw : '#C9CFD6',
+            bg: on ? '#1A1D21' : '#FFFFFF', fg: on ? '#FFFFFF' : (enabled ? '#3D4550' : '#8A929C'), border: on ? '#1A1D21' : '#C9CFD6',
+            onClick: () => enabled && this.setState({ layers: { ...L, [key]: !L[key] } }) };
+        }),
+        zoomBtns: [['fit', 'Adatta'], ['x2', '2×'], ['x4', '4×']].map(([key, label]) => ({
+          label, on: zoom === key, bg: zoom === key ? '#1A1D21' : 'transparent', fg: zoom === key ? '#FFFFFF' : '#3D4550',
+          onClick: () => this.setState({ zoom: key }) })),
+        cW: Math.round(W * k) + 'px', cH: Math.round(H * k) + 'px',
+        zoomT: { fit: 'none', x2: 'scale(2)', x4: 'scale(4)' }[zoom], zoomO: f.origin,
+        bleedOutline: L.bleed ? '2px dashed #E24B4B' : 'none',
+        art: v.art.map(([l, t, w, h, bg, r]) => ({ l, t, w, h, bg, r })),
+        bands,
+        showTrim: !!L.trim, trimL: bx, trimT: by,
+        showSafe: !!L.safe, safeL: pct(f.b + f.safe, W), safeT: pct(f.b + f.safe, H), safeB: pct(f.b + f.safeBottom, H),
+        grommets: grom,
+        issues: L.iss ? f.issues.map(([l, t, w, h, label]) => ({ l, t, w, h, label })) : [],
+        legend: v.missing && L.bleed ? 'Righe rosse: abbondanza mancante' : (f.grommetStep && !v.marks ? 'Occhielli non ancora segnati in questa versione' : 'Tratteggio rosso: abbondanza · linea nera: taglio · tratteggio blu: zona sicura'),
+        notCurrent: vi !== cur, viewTag: v.tag, curTag: f.versions[cur].tag, viewTitle: v.title,
+        actViewed: () => setCur(vi), actViewedLabel: act || '',
+        backToCurrent: () => setView(cur),
+        isApi: f.api, notApi: !f.api, orderSrc: f.orderSrc,
+        orderRows: f.rows.map(([label, value, note, kind]) => ({ label, value, note,
+          bg: kind === 'warn' ? '#FDE7E7' : kind === 'info' ? '#F4F5F7' : 'transparent',
+          noteFg: kind === 'warn' ? '#8F1D1D' : '#4A525C' })),
+        versions: f.versions.map((x, i) => {
+          const a = actFor(i);
+          const isCur = i === cur, viewing = i === vi;
+          const sm = isCur ? ['Attuale', '#DDF0E6', '#1C5E31'] : stMap[x.kind];
+          return { tag: x.tag, title: x.title, who: x.who, time: x.time,
+            status: sm[0], stBg: sm[1], stFg: sm[2],
+            border: viewing ? '#1A1D21' : '#E3E6EA', bg: isCur ? '#F7FBF8' : '#FFFFFF',
+            viewing, viewBg: viewing ? '#EEF0F3' : '#FFFFFF', viewLabel: viewing ? 'In anteprima' : 'Vedi',
+            onView: () => setView(i), canAct: !!a, actLabel: a || '', onAct: () => setCur(i) };
+        })
+      });
+    } else {
+      out.hasOpen = false;
+    }
+    out.close = () => this.setState({ open: 'none' });
+
+    // ---- Licenza: avviso di scadenza, non sincronizzata, blocco ----
+    const lic = this.props.licenza || 'scadenza';
+    out.showLicScad = lic === 'scadenza' && !st.licDismissed;
+    out.showLicOff = lic === 'offline' && !st.synced;
+    out.showLicBlock = lic === 'bloccata' && !st.unlocked;
+    out.showLicOk = (lic === 'offline' && !!st.synced) || (lic === 'bloccata' && !!st.unlocked);
+    out.licOkText = lic === 'offline'
+      ? 'Licenza sincronizzata adesso: tutto a posto.'
+      : 'Sblocco ricevuto: le elaborazioni ripartono fino al 04/12/2026. Serve comunque che la PGX torni a collegarsi al portale.';
+    out.dismissLic = () => this.setState({ licDismissed: true });
+    out.syncLic = () => this.setState({ synced: true });
+    out.unlockPortale = () => this.setState({ unlocked: 'portale' });
+    out.unlockCodice = () => this.setState({ unlocked: 'codice' });
+
+    // ---- Novità in prova (solo sulle PGX dei clienti partner) ----
+    const isPartner = this.props.partner !== false;
+    const N = [
+      { id: 'occhielli', name: 'Occhielli in base al supporto', ver: '0.3', until: '11/12/2026',
+        cosa: "Propone i segni degli occhielli leggendo supporto, misura e finitura dall'ordine.",
+        lavori: 'Teli e striscioni in PVC e mesh con finitura a occhielli.',
+        istruzioni: 'Attivala, poi apri un lavoro: la proposta compare tra le versioni e la applichi tu.',
+        controllo: 'Passo tra gli occhielli e distanza dal bordo, soprattutto negli angoli.',
+        bg: '#1F2A24', fg: '#9BD18B', defScope: 'cliente', defEsito: '',
+        marks: [['6%','12%'],['50%','12%'],['94%','12%'],['6%','88%'],['50%','88%'],['94%','88%']].map(([l, t]) => ({ l, t, w: '9px', h: '9px', mg: '-4px 0 0 -4px', c: '#C9783A', r: '999px' })) },
+      { id: 'rollup', name: 'Zona nascosta nei roll-up', ver: '0.2', until: '18/12/2026',
+        cosa: 'Avvisa se testo o logo cadono nei 10 cm in basso che finiscono dentro la base del roll-up.',
+        lavori: 'Roll-up e totem con base.',
+        istruzioni: "Attivala: l'avviso compare nella scheda del lavoro, con la zona evidenziata nell'anteprima.",
+        controllo: "Che l'avviso compaia solo quando in basso c'è davvero testo o un logo, non per lo sfondo.",
+        bg: '#7A2E3B', fg: '#F4E3C1', defScope: 'lavoro', defEsito: 'imp',
+        marks: [{ l: '0%', t: '78%', w: '100%', h: '22%', mg: '0', c: '#E24B4B', r: '0' }] }
+    ];
+    const scopeTxt = { lavoro: 'Su un lavoro: Rollup_Fiera_85x200.pdf', cliente: 'Per un cliente: Edil Nord', periodo: 'Per un periodo: fino al 11/12/2026' };
+    out.novita = N.map((n) => {
+      const sc = (st.scope && st.scope[n.id]) || n.defScope;
+      const es = (st.esito && st.esito[n.id] !== undefined) ? st.esito[n.id] : n.defEsito;
+      const sent = !!(st.sent && st.sent[n.id]);
+      const setScope = (v) => this.setState({ scope: { ...(st.scope || {}), [n.id]: v } });
+      const setEsito = (v) => this.setState({ esito: { ...(st.esito || {}), [n.id]: v }, sent: { ...(st.sent || {}), [n.id]: false } });
+      return { ...n,
+        scopeText: scopeTxt[sc],
+        scopes: [['lavoro', 'Un lavoro'], ['cliente', 'Un cliente'], ['periodo', 'Un periodo']].map(([k, label]) => ({
+          label, on: sc === k, bg: sc === k ? '#1A1D21' : 'transparent', fg: sc === k ? '#FFFFFF' : '#3D4550', onClick: () => setScope(k) })),
+        esiti: [['ok', 'Funziona'], ['imp', 'Imperfezione'], ['no', 'Non mi serve']].map(([k, label]) => {
+          const on = es === k;
+          const col = { ok: ['#1C7A3E', '#DDF0E6', '#1C5E31'], imp: ['#B26B00', '#FFF4D6', '#6B4A00'], no: ['#5B6470', '#EEF0F3', '#3D4550'] }[k];
+          return { label, on, onClick: () => setEsito(k), border: on ? col[0] : '#C9CFD6', bg: on ? col[1] : '#FFFFFF', fg: on ? col[2] : '#3D4550' };
+        }),
+        showForm: es === 'imp' && !sent,
+        showThanks: es === 'ok' || es === 'no' || (es === 'imp' && sent),
+        thanks: es === 'ok' ? 'Grazie: esito registrato. Conta per la validazione della novità.'
+          : es === 'no' ? 'Registrato: la novità resta spenta per il tuo ufficio.'
+          : 'Segnalazione inviata: la trovi a destra con il suo stato.',
+        onSend: () => this.setState({ sent: { ...(st.sent || {}), [n.id]: true } })
+      };
+    });
+    const R = [
+      { title: 'Occhielli: passo 60 cm invece di 50 su un telo 800 × 300', status: 'Corretta nella versione 0.3', bg: '#DDF0E6', fg: '#1C5E31', meta: 'v0.2 · 20/11' },
+      { title: 'Roll-up: avviso anche su uno sfondo sfumato', status: 'In correzione', bg: '#FFF4D6', fg: '#6B4A00', meta: 'v0.2 · 24/11' },
+      { title: 'Occhielli: negli angoli troppo vicini al bordo', status: 'Ricevuta', bg: '#EEF0F3', fg: '#3D4550', meta: 'v0.3 · 26/11' }
+    ];
+    if (st.sent && st.sent.rollup) R.unshift({ title: 'Zona nascosta nei roll-up: nuova segnalazione', status: 'Ricevuta', bg: '#EEF0F3', fg: '#3D4550', meta: 'v0.2 · adesso' });
+    out.reports = R;
+    out.showNovitaBtn = isPartner;
+    out.novitaCount = N.length;
+    out.showNovita = isPartner && openId === 'novita';
+    out.openNovita = () => this.setState({ open: 'novita' });
+
+    out.openTelo = () => this.setState({ open: 'telo' });
+    out.openBanner = () => this.setState({ open: 'banner' });
+    out.openRollup = () => this.setState({ open: 'rollup' });
+    return out;
+  }
+}
+</script>
+</body>
+</html>

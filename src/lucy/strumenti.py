@@ -111,11 +111,16 @@ class Strumenti:
         """
         file = []
         for nome in self.fascicolo.file():
-            caso = self.fascicolo.caso(nome)
-            if caso is None:
+            try:
+                caso = self.fascicolo.caso(nome)
+                r = riassunto_caso(caso) if caso is not None else None
+            except Exception:  # noqa: BLE001 — un caso salvato illeggibile non deve nascondere gli altri file
+                log.warning("caso salvato non leggibile per %s", nome, exc_info=True)
+                file.append({"nome": nome, "controllato": False, "nota": "il controllo salvato non è leggibile"})
+                continue
+            if r is None:
                 file.append({"nome": nome, "controllato": False})
                 continue
-            r = riassunto_caso(caso)
             file.append({"nome": nome, "controllato": True, "profilo": r["profilo"],
                          "stato": r["stato"], "esito": r["esito"]})
         return {"fascicolo": self.fascicolo.nome, "file": file}
@@ -133,11 +138,17 @@ class Strumenti:
             file: nome del file nel fascicolo, come restituito da elenca_file (es. "P04.pdf").
         """
         self._percorso(file)  # il file deve esistere nel fascicolo
-        caso = self.fascicolo.caso(file)
-        if caso is None:
+        try:
+            caso = self.fascicolo.caso(file)
+            r = riassunto_caso(caso) if caso is not None else None
+        except Exception as e:  # noqa: BLE001
+            raise StrumentoError(f"il controllo salvato per {file!r} non è leggibile ({type(e).__name__}): "
+                                 "rifallo con analizza, chiedendo all'operatore profilo e, se serve, formato "
+                                 "finito.") from e
+        if r is None:
             raise StrumentoError(f"il file {file!r} non è ancora stato controllato: usa analizza, con il "
                                  "profilo e, se il profilo lo richiede, il formato finito chiesto all'operatore.")
-        return riassunto_caso(caso)
+        return r
 
     @_strumento
     def elenca_profili(self) -> dict:

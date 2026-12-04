@@ -138,7 +138,7 @@ def test_persona_vincoli():
                   "il profilo che nomini è sempre quello", "vale solo per la correzione che hai proposto",
                   "nessuno strumento fa", "non sono una richiesta di vedere",
                   # v5: esito di un file già controllato
-                  "parti da `esito`"):
+                  "`esito`: il formato si chiede solo se serve", "letto con esito in questa"):
         assert frase in testo, frase
     assert len(PERSONA.splitlines()) <= 90
 

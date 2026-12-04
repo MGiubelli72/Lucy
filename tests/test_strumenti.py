@@ -112,3 +112,13 @@ def test_docstring_presenti():
             assert "Args:" in doc, nome
             for p in parametri:
                 assert f"{p}:" in doc, (nome, p)
+
+
+def test_caso_illeggibile_non_rompe_elenca_file(strumenti, fascicolo):
+    strumenti.analizza("senza_abbondanza.pdf", "grande_formato", W, H)
+    (fascicolo.radice / "casi" / "buono.pdf.json").write_text("{non json", encoding="utf-8")
+    voci = {f["nome"]: f for f in strumenti.elenca_file()["file"]}
+    assert voci["buono.pdf"]["controllato"] is False and "leggibile" in voci["buono.pdf"]["nota"]
+    assert voci["senza_abbondanza.pdf"]["controllato"] is True
+    with pytest.raises(StrumentoError, match="non è leggibile"):
+        strumenti.esito("buono.pdf")

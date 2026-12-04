@@ -33,6 +33,19 @@ ID_CONSEGNA = re.compile(r"[0-9a-f]{12}")
 _ID_OPERATORE = re.compile(r"[A-Za-z0-9_-]+")
 
 
+class _FascicoloConNome(Fascicolo):
+    """Fascicolo che si presenta col nome della consegna (quello che l'operatore conosce), non con quello
+    della cartella (un id casuale)."""
+
+    def __init__(self, radice: Path, nome: str):
+        super().__init__(radice)
+        self._nome_mostrato = nome
+
+    @property
+    def nome(self) -> str:
+        return self._nome_mostrato
+
+
 class Occupato(Exception):
     """L'operatore ha già una risposta di Lucy in corso."""
 
@@ -68,8 +81,9 @@ class Conversazioni:
         """Fascicolo e id da mettere negli URL delle immagini."""
         k = self.consegna_attiva(op.id)
         if k is None:
-            return Fascicolo(cartella_senza_consegne(Path(self.imp.dati), op.id)), SENZA_CONSEGNA
-        return Fascicolo(cartella_consegna(Path(self.imp.dati), k.id)), k.id
+            return (_FascicoloConNome(cartella_senza_consegne(Path(self.imp.dati), op.id), "nessuna consegna ancora"),
+                    SENZA_CONSEGNA)
+        return _FascicoloConNome(cartella_consegna(Path(self.imp.dati), k.id), k.nome), k.id
 
     async def rispondi(self, op: Operatore, messaggio: str) -> AsyncIterator[dict]:
         lock = self._lock(op.id)

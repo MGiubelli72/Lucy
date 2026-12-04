@@ -245,3 +245,106 @@ def test_modello_finto(tmp_path, ricette, monkeypatch):
         entra(c, "op1")
         dati = [json.loads(e["data"]) for e in leggi_chat(c, "ciao")]
     assert "".join(d.get("delta", "") for d in dati) == "Ciao, sono Lucy (modello finto per le prove)."
+
+
+async def test_il_modello_vede_il_nome_della_consegna(coda, imp, op1):
+    consegna_con_pdf(coda, imp, op1)  # nome «Prova»
+    viste = []
+
+    async def stream(messages, info):
+        viste.append(info.instructions)
+        yield "ok"
+
+    await tutti(conversazioni(coda, imp, stream), op1, "ciao")
+    assert "Fascicolo aperto: Prova." in viste[0]
+
+
+async def test_il_modello_senza_consegne_vede_un_nome_parlante(coda, imp, op1):
+    viste = []
+
+    async def stream(messages, info):
+        viste.append(info.instructions)
+        yield "ok"
+
+    await tutti(conversazioni(coda, imp, stream), op1, "ciao")
+    assert "Fascicolo aperto: nessuna consegna ancora." in viste[0]
+
+
+class _Http:
+    """Una richiesta POST /api/chat guidata a mano sull'app ASGI, per poter staccare il browser a metà."""
+
+    def __init__(self, app, messaggio="ciao"):
+        self.app, self.stato, self.pezzi = app, None, []
+        self.stacca = asyncio.Event()
+        self.corpo = json.dumps({"messaggio": messaggio}).encode()
+        self.arrivato = asyncio.Event()
+
+    async def _receive(self):
+        if self.corpo is not None:
+            c, self.corpo = self.corpo, None
+            return {"type": "http.request", "body": c, "more_body": False}
+        await self.stacca.wait()
+        return {"type": "http.disconnect"}
+
+    async def _send(self, m):
+        if m["type"] == "http.response.start":
+            self.stato = m["status"]
+        elif m["type"] == "http.response.body":
+            self.pezzi.append(m.get("body", b""))
+            self.arrivato.set()
+
+    async def avvia(self):
+        scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST",
+                 "scheme": "http", "path": "/api/chat", "raw_path": b"/api/chat", "query_string": b"",
+                 "root_path": "", "client": ("127.0.0.1", 1), "server": ("127.0.0.1", 8100),
+                 "headers": [(b"host", b"127.0.0.1:8100"), (b"content-type", b"application/json"),
+                             (b"content-length", str(len(self.corpo)).encode()), (b"cookie", b"operatore=op1")]}
+        self.compito = asyncio.create_task(self.app(scope, self._receive, self._send))
+
+    async def attendi_testo(self):
+        while b"uno" not in b"".join(self.pezzi):
+            self.arrivato.clear()
+            await asyncio.wait_for(self.arrivato.wait(), 5)
+
+
+async def test_http_seconda_richiesta_409_mentre_la_prima_scrive(app):
+    async def lenta(messages, info):
+        yield "uno"
+        await asyncio.sleep(30)
+
+    app.state.conversazioni.modello = FunctionModel(stream_function=lenta)
+    prima = _Http(app)
+    await prima.avvia()
+    await prima.attendi_testo()
+    seconda = _Http(app)
+    await seconda.avvia()
+    await asyncio.wait_for(seconda.compito, 5)
+    assert seconda.stato == 409 and b"Lucy sta ancora rispondendo" in b"".join(seconda.pezzi)
+    prima.stacca.set()
+    await asyncio.wait_for(prima.compito, 5)
+
+
+async def test_http_dopo_il_distacco_del_browser_si_puo_riscrivere(app):
+    async def lenta(messages, info):
+        yield "uno"
+        await asyncio.sleep(30)
+
+    app.state.conversazioni.modello = FunctionModel(stream_function=lenta)
+    prima = _Http(app)
+    await prima.avvia()
+    await prima.attendi_testo()
+    prima.stacca.set()  # il browser se ne va
+    await asyncio.wait_for(prima.compito, 5)
+    for _ in range(50):  # il compito annullato rilascia il lucchetto
+        if not app.state.conversazioni.occupato("op1"):
+            break
+        await asyncio.sleep(0.05)
+    assert not app.state.conversazioni.occupato("op1")
+    async def veloce(messages, info):
+        yield "ok"
+
+    app.state.conversazioni.modello = FunctionModel(stream_function=veloce)
+    seconda = _Http(app)
+    await seconda.avvia()
+    await asyncio.wait_for(seconda.compito, 5)
+    assert seconda.stato == 200

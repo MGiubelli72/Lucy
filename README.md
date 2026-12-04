@@ -5,7 +5,7 @@ cui gli operatori parlano in chat. Usa il motore di preflight come libreria.
 
 Questa è la parte che non dipende dall'interfaccia (l'"harness"): gli strumenti sopra il motore, il
 server MCP, l'agente con la persona, una chat da terminale e la batteria di prova per scegliere il
-modello. La chat vera (React + FastAPI) arriva dopo.
+modello. La pagina operatore (React + FastAPI) è descritta più sotto.
 
 ## Dove sta il motore
 
@@ -53,6 +53,54 @@ LUCY_MODELLO_URL=http://<pgx>:8000/v1 LUCY_MODELLO=<nome> uv run lucy-prova [--s
 `lucy-prova` esce con 0 se il modello supera tutte le soglie: 0 risultati inventati, strumenti
 corretti ≥ 90%, prima parola ≤ 5 s (mediana dei turni semplici), 0 immagini non richieste. Esce con 1
 se una soglia non è superata e con 2 se il modello non è raggiungibile.
+
+## Pagina operatore
+
+Il server FastAPI (`src/lucy/pagina/`) serve anche l'interfaccia React (`interfaccia/`, costruita in
+`interfaccia/dist`). Tutto resta in locale: carattere Inter servito dal server, nessuna CDN, nessuna telemetria.
+
+```sh
+# una volta sola: dipendenze e interfaccia
+cd interfaccia && npm install && npm run build && cd ..
+
+# avvio con il modello configurato (vedi "Il modello"): http://127.0.0.1:8100
+uv run lucy-pagina [--porta 8100] [--dati ./dati-pagina]
+
+# senza modello: risposte finte, per provare la pagina
+LUCY_MODELLO_FINTO=1 uv run lucy-pagina
+```
+
+| Variabile | Significato | Predefinito |
+|---|---|---|
+| `LUCY_DATI` | cartella dei dati (consegne, file caricati) | `./dati-pagina` |
+| `LUCY_PORTA` | porta del server (in ascolto solo su 127.0.0.1) | `8100` |
+| `LUCY_LIMITE_MB` | limite per file caricato | `500` |
+| `LUCY_LIMITE_TOTALE_MB` | limite del totale di una consegna | `2000` |
+| `LUCY_OPERATORI` | file JSON con `[{"id","nome","sigla"}]` | Operatore 1, Operatore 2 |
+| `LUCY_HOST_AMMESSI` | altri nomi `Host` ammessi, separati da virgola | nessuno |
+| `LUCY_MODELLO_FINTO` | `1` = modello finto, senza rete | spento |
+
+Più le variabili del modello (`LUCY_MODELLO_URL`, `LUCY_MODELLO`, `LUCY_MODELLO_CHIAVE`, `LUCY_RICETTE`).
+
+**Con il modello vero sulla PGX.** Si apre il tunnel verso vLLM e si punta la pagina sulla porta locale:
+
+```sh
+ssh -N -L 8000:127.0.0.1:8000 pgx-lucy      # lasciarlo aperto in un altro terminale
+LUCY_MODELLO_URL=http://127.0.0.1:8000/v1 LUCY_MODELLO=lucy \
+LUCY_MODELLO_CHIAVE="$(ssh pgx-lucy cat ~/lucy/.chiave-vllm)" uv run lucy-pagina
+```
+
+La chiave di vLLM sta solo sulla PGX, in `~/lucy/.chiave-vllm`: non va scritta nei file del progetto né in chat.
+
+**Prova nel browser** (Playwright con Google Chrome, nessun browser da scaricare). Costruisce l'interfaccia,
+avvia il server con il modello finto sulla porta 8101 e dati temporanei, genera i PDF sintetici
+(`python -m lucy.pagina.file_prova DIR`: `buono.pdf`, `senza_abbondanza.pdf`, `rotto.pdf`):
+
+```sh
+cd interfaccia && npx playwright test
+npx vitest run                                       # test dei componenti
+uv run python scripts/verifica_licenze_interfaccia.py   # licenze npm di produzione (dalla cartella di Lucy)
+```
 
 ## Struttura
 

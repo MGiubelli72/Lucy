@@ -91,7 +91,7 @@ Più le variabili del modello (`LUCY_MODELLO_URL`, `LUCY_MODELLO`, `LUCY_MODELLO
 ```sh
 ssh -N -L 8000:127.0.0.1:8000 pgx-lucy      # lasciarlo aperto in un altro terminale
 LUCY_MODELLO_URL=http://127.0.0.1:8000/v1 LUCY_MODELLO=lucy \
-LUCY_MODELLO_CHIAVE="$(ssh pgx-lucy cat ~/lucy/.chiave-vllm)" uv run lucy-pagina
+LUCY_MODELLO_CHIAVE="$(ssh pgx-lucy 'cat ~/lucy/.chiave-vllm')" uv run lucy-pagina
 ```
 
 La chiave di vLLM sta solo sulla PGX, in `~/lucy/.chiave-vllm`: non va scritta nei file del progetto né in chat.

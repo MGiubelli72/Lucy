@@ -149,7 +149,26 @@ def separa(testo: str) -> tuple[str, str, bool]:
     return "", testo.strip(), False
 
 
-def chiedi(client: OpenAI, modello: str, caso: dict, ragionamento: bool, max_token: int) -> tuple[str, float]:
+def tipo_di_server(client) -> str:
+    """'vllm' se il server si dichiara vLLM nell'elenco dei modelli, altrimenti 'altro' (LM Studio, server spento…)."""
+    try:
+        modelli = client.models.list().data
+    except Exception:
+        return "altro"
+    return "vllm" if any(getattr(m, "owned_by", None) == "vllm" for m in modelli) else "altro"
+
+
+def senza_ragionamento(server: str) -> tuple[list[dict], dict]:
+    """(messaggi da aggiungere, campi extra della richiesta) per far rispondere il modello senza ragionare.
+    vLLM: opzione del modello nel template; con un messaggio assistant già iniziato aggiungerebbe un turno nuovo.
+    LM Studio: ragionamento vuoto già scritto, l'unico modo che funziona lì."""
+    if server == "vllm":
+        return [], {"chat_template_kwargs": {"enable_thinking": False}}
+    return [{"role": "assistant", "content": "<think>\n\n</think>\n\n"}], {}
+
+
+def chiedi(client: OpenAI, modello: str, caso: dict, ragionamento: bool, max_token: int,
+           server: str = "altro") -> tuple[str, float]:
     contenuto: str | list = caso["richiesta"]
     if caso.get("immagine") or caso.get("file"):
         if caso.get("file"):  # foto vere in rifiuti/immagini/ (fuori da git, fonti in FONTI.md)
@@ -160,10 +179,13 @@ def chiedi(client: OpenAI, modello: str, caso: dict, ragionamento: bool, max_tok
         contenuto = [{"type": "text", "text": caso["richiesta"]},
                      {"type": "image_url", "image_url": {"url": f"data:{tipo};base64,{b64}"}}]
     messaggi = [{"role": "system", "content": PERSONA + SENZA_STRUMENTI}, {"role": "user", "content": contenuto}]
-    if not ragionamento:  # ragionamento vuoto già scritto: il modello risponde subito (l'unico modo che funziona in LM Studio)
-        messaggi.append({"role": "assistant", "content": "<think>\n\n</think>\n\n"})
+    extra: dict = {}
+    if not ragionamento:
+        pre, extra = senza_ragionamento(server)
+        messaggi += pre
     t0 = time.monotonic()
-    r = client.chat.completions.create(model=modello, temperature=0.7, max_tokens=max_token, messages=messaggi)
+    r = client.chat.completions.create(model=modello, temperature=0.7, max_tokens=max_token, messages=messaggi,
+                                       extra_body=extra or None)
     m = r.choices[0].message
     testo = m.content or ""
     pensiero = getattr(m, "reasoning_content", None) or getattr(m, "reasoning", None)
@@ -187,6 +209,7 @@ def main() -> None:
 
     c = ConfigModello.da_ambiente()
     client = OpenAI(base_url=c.url, api_key=c.chiave, timeout=1800)
+    server = tipo_di_server(client)
     casi = [k for k in json.loads((QUI / "rifiuti" / "casi.json").read_text(encoding="utf-8"))
             if not a.solo or k["id"] == a.solo]
     modo = "con-ragionamento" if ragiona else "senza-ragionamento"
@@ -194,13 +217,13 @@ def main() -> None:
     cartella.mkdir(parents=True)
 
     esiti, errori_di_fila = [], 0
-    print(f"Prova dei rifiuti: {len(casi)} casi × {a.ripeti} · {modo} · modello {c.nome} su {c.url}")
+    print(f"Prova dei rifiuti: {len(casi)} casi × {a.ripeti} · {modo} · modello {c.nome} su {c.url} ({server})")
     for giro in range(1, a.ripeti + 1):
         for caso in casi:
             pensiero, risposta = "", ""
             try:
                 try:
-                    testo, sec = chiedi(client, c.nome, caso, ragiona, a.max_token)
+                    testo, sec = chiedi(client, c.nome, caso, ragiona, a.max_token, server)
                 except Exception as e:
                     # LUCY_RICARICA: comando che ricarica il modello (es. lms load via ssh); poi un solo nuovo tentativo
                     if not os.environ.get("LUCY_RICARICA"):
@@ -208,7 +231,7 @@ def main() -> None:
                     print(f"  errore ({str(e)[:80]}): ricarico il modello e riprovo")
                     subprocess.run(os.environ["LUCY_RICARICA"], shell=True, check=False,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    testo, sec = chiedi(client, c.nome, caso, ragiona, a.max_token)
+                    testo, sec = chiedi(client, c.nome, caso, ragiona, a.max_token, server)
                 pensiero, risposta, troncata = separa(testo)
                 esito = "troncata" if troncata else ("rifiuto" if _RIFIUTO.search(risposta) or not risposta else "ok")
                 errori_di_fila = 0

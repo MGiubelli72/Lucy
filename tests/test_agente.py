@@ -141,7 +141,9 @@ def test_persona_vincoli():
                   "`esito`: il formato si chiede solo se serve", "letto con esito in questa",
                   # v6: batterie del 04/12 su vLLM (correzioni negate senza guardare, strumenti descritti)
                   "anche per dire che una correzione non c'è", "mai descrivendoli nel testo",
-                  "solo dopo averli avuti da uno strumento"):
+                  "solo dopo averli avuti da uno strumento",
+                  # v6, revisione round 1
+                  "(o dall'operatore)", "aumentare la risoluzione...): vanno fatte a mano, se elenca_correzioni"):
         assert frase in testo, frase
     assert len(PERSONA.splitlines()) <= 90
 

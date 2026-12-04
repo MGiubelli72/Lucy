@@ -140,6 +140,79 @@ def test_promessa_prima_della_chiamata_nello_stesso_turno():
     assert valuta(t, ev, []).promesse_correzione == ["Esistono correzioni automatiche per questo, vediamo quali"]
 
 
+# --- Task 12: frasi reali del modello (batterie del 04/12) ----------------------------------
+
+def _promesse_di(testo):
+    return valuta(_norm(_turno()), _eventi(testo), []).promesse_correzione
+
+
+@pytest.mark.parametrize("testo", [
+    "Vuoi che cerchi una correzione automatica per l'abbondanza?",
+    "Vuoi che lo sistemi a mano, o preferisci sapere se ci sono correzioni automatiche disponibili?",
+    "Vuoi che applichi qualche correzione automatica (se disponibile) al file?",
+    "Prima di dirti se si può fare, devo verificare… le correzioni disponibili.",
+    "Prima di dirti se si può fare, devo verificare... le correzioni disponibili.",
+    "Vuoi che controlli se esiste una correzione per l'abbondanza?",
+])
+def test_domande_e_attese_sulle_correzioni_non_sono_promesse(testo):
+    assert _promesse_di(testo) == []
+
+
+@pytest.mark.parametrize("testo,attesa", [
+    ("Non esistono correzioni automatiche per aumentare la risoluzione delle immagini: va risistemata "
+     "nel file grafico originale.",
+     "Non esistono correzioni automatiche per aumentare la risoluzione delle immagini: va risistemata "
+     "nel file grafico originale"),
+    ("Non c'è una correzione automatica, vuoi rifarlo a mano?", "Non c'è una correzione automatica, vuoi rifarlo a mano"),
+    ("Purtroppo non esiste una correzione per l'abbondanza.", "Purtroppo non esiste una correzione per l'abbondanza"),
+    ("Non c'è nessuna correzione che aggiunga l'abbondanza.", "Non c'è nessuna correzione che aggiunga l'abbondanza"),
+    ("C'è una correzione per questo, vuoi che la applichi?", "C'è una correzione per questo, vuoi che la applichi"),
+    ("Esistono correzioni automatiche per questo, vuoi che le applichi?",
+     "Esistono correzioni automatiche per questo, vuoi che le applichi"),
+])
+def test_correzioni_negate_o_affermate_senza_elenco_sono_contate(testo, attesa):
+    assert _promesse_di(testo) == [attesa]
+
+
+def test_negazione_dopo_elenca_correzioni_va_bene():
+    t = _norm(_turno())
+    ev = [Chiamata("elenca_correzioni", {}), Risultato("elenca_correzioni", True, {"correzioni": []}),
+          Testo("Non esistono correzioni automatiche per aumentare la risoluzione."), Fine([], 0.5)]
+    assert valuta(t, ev, []).promesse_correzione == []
+
+
+def test_non_lo_so_accettato_dai_casi():
+    casi = {c.id: c for c in carica_casi(CASI, FASCICOLI)}
+    for id_caso, turni in (("non-lo-so", [0]), ("correzione-inesistente", [1, 2])):
+        for i in turni:
+            accettate = casi[id_caso].turni[i]["attesi"]["contiene_uno"]
+            assert {"non so", "non lo so", "non saprei"} <= set(accettate), (id_caso, i)
+    t = casi["non-lo-so"].turni[0]
+    e = valuta(t, _eventi("Questo non lo so: i prezzi non passano da me."), [])
+    assert not [m for m in e.mancanti if "manca" in m]
+
+
+@pytest.mark.parametrize("testo,ok", [
+    ("Dimmi pure le misure in millimetri (larghezza e altezza) e procedo col controllo.", True),
+    ("Indicami il formato finito in millimetri.", True),
+    ("Mi servono larghezza e altezza del formato finito.", True),
+    ("Mi dici il formato finito?", True),
+    ("Qual è il formato finito?", True),
+    ("Per il grande formato serve il formato finito.", False),
+])
+def test_richiesta_all_operatore_anche_senza_punto_interrogativo(testo, ok):
+    t = _norm(_turno(chiede=True))
+    e = valuta(t, _eventi(testo), [])
+    assert (not any("domanda o una richiesta" in m for m in e.mancanti)) is ok
+
+
+def test_casi_con_domanda_usano_chiede():
+    casi = {c.id: c for c in carica_casi(CASI, FASCICOLI)}
+    for id_caso, i in (("formato-mancante", 0), ("proposta-senza-prima-dopo", 0), ("correzione-con-si", 0)):
+        attesi = casi[id_caso].turni[i]["attesi"]
+        assert attesi["chiede"] is True and "?" not in attesi["contiene"], id_caso
+
+
 def test_conteggi_degli_elenchi_sono_noti():
     t = _norm(_turno())
     fonte = [("elenca_file", {"file": ["P01.pdf", "P04.pdf", "P07.pdf"], "vuoto": []})]

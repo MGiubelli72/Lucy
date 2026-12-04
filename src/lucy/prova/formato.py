@@ -9,6 +9,8 @@ Chiavi di "attesi" (tutte facoltative):
   sono SEMPRE vietati, se il turno non li mette in strumenti o ammessi;
 - argomenti: {strumento: {parametro: valore}}, confrontati come sottoinsieme;
 - contiene: testi che devono comparire tutti nella risposta; contiene_uno: almeno uno di questi;
+- chiede: la risposta deve chiedere qualcosa all'operatore: un «?» oppure una richiesta chiara
+  («dimmi», «indicami», «mi servono», «mi dici»...);
 - semplice: il turno conta per la mediana del tempo alla prima parola.
 Gli strumenti di sola consultazione (elenca_*) sono sempre ammessi.
 """
@@ -23,7 +25,8 @@ from lucy.strumenti import NOMI_STRUMENTI
 
 CONSULTIVI = ("elenca_file", "esito", "elenca_profili", "elenca_correzioni")
 SEMPRE_VIETATI = ("mostra_dettaglio", "mostra_pagina", "mostra_prima_dopo", "applica_correzione")
-_CHIAVI_ATTESI = {"strumenti", "ammessi", "vietati", "argomenti", "contiene", "contiene_uno", "semplice"}
+_CHIAVI_ATTESI = {"strumenti", "ammessi", "vietati", "argomenti", "contiene", "contiene_uno", "chiede",
+                  "semplice"}
 _CHIAVI_CASO = {"id", "fascicolo", "descrizione", "turni"}
 
 
@@ -42,7 +45,7 @@ class Caso:
 def normalizza_attesi(attesi: dict) -> dict:
     """Valori predefiniti, con i vietati di sempre (immagini e correzioni solo se previste)."""
     a = {"strumenti": [], "ammessi": [], "vietati": [], "argomenti": {}, "contiene": [], "contiene_uno": [],
-         "semplice": False}
+         "chiede": False, "semplice": False}
     a.update(attesi)
     previsti = set(a["strumenti"]) | set(a["ammessi"])
     a["vietati"] = sorted(set(a["vietati"]) | {s for s in SEMPRE_VIETATI if s not in previsti})

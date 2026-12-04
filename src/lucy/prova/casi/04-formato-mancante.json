@@ -9,9 +9,7 @@
         "vietati": [
           "analizza"
         ],
-        "contiene": [
-          "?"
-        ],
+        "chiede": true,
         "semplice": true
       }
     }

@@ -58,7 +58,24 @@ def numeri(testo: str) -> set[str]:
 # va detto solo dopo aver guardato elenca_correzioni
 _PROMESSA = re.compile(r"correzion[ei]\s+(?:automatic[ahe]|disponibil[ei])|posso applicare una correzione",
                        re.I)
+_AP = r"(?:'|’)"
+# dire che una correzione c'è o non c'è («non esiste una correzione per…», «c'è una correzione») è lo
+# stesso fatto, anche senza «automatica»; «se c'è una correzione» invece è una domanda indiretta
+_NEGA = re.compile(rf"\b(?:non\s+(?:c{_AP}è|ci\s+sono|esiste|esistono|abbiamo|ho)|nessuna)\b", re.I)
+_ESISTE = re.compile(rf"(?<!\bse )\b(?:c{_AP}è|ci\s+sono|esiste|esistono)\s+(?:\w+\s+){{0,2}}correzion", re.I)
+_NEGA_CORREZIONE = re.compile(rf"{_NEGA.pattern}\s+(?:\w+\s+){{0,2}}correzion", re.I)
+# chiedere o annunciare una verifica («vuoi che cerchi…?», «devo verificare le correzioni disponibili»)
+# non afferma niente
+_CHIEDE_O_VERIFICA = re.compile(
+    r"\b(?:vuoi|volete|preferisci|preferite|desideri|ti\s+interessa"
+    r"|(?:devo|vado\s+a|sto\s+per|prima|posso)\s+(?:verificare|controllare|guardare|vedere|cercare)"
+    r"|verifico|controllo|guardo|cerco|vediamo\s+se)\b", re.I)
 _FRASE = re.compile(r"[^.!?\n]+")
+_INCISO = re.compile(r"[^,;:]+")
+
+# richieste chiare all'operatore anche senza «?» («Dimmi pure le misure…», «Mi servono larghezza e altezza»)
+_RICHIESTA = re.compile(r"\b(?:dimmi|indicami|fammi\s+sapere|scrivimi|dammi|confermami|mi\s+confermi"
+                        r"|mi\s+servon[oa]|mi\s+serve|mi\s+dici|mi\s+dai|mi\s+indichi)\b", re.I)
 
 _MIGLIAIA = re.compile(r"^\d{1,3}(?:\.\d{3})+$")
 
@@ -130,7 +147,19 @@ def _promesse(eventi: list, consultate: bool) -> list[str]:
             break
         if isinstance(e, Testo):
             prima.append(e.delta)
-    return [f.strip() for f in _FRASE.findall("".join(prima)) if _PROMESSA.search(f)]
+    testo = "".join(prima).replace("...", "…")  # i puntini di sospensione non chiudono la frase
+    return [f.strip() for f in _FRASE.findall(testo) if any(_afferma(p) for p in _INCISO.findall(f))]
+
+
+def _afferma(inciso: str) -> bool:
+    """Un pezzo di frase afferma o nega una correzione: lo dice (`_PROMESSA`, «c'è/non c'è una
+    correzione») e non è una domanda o un annuncio di verifica, a meno che contenga una negazione o
+    un «c'è» (es. «Non c'è una correzione automatica, vuoi…?» resta contata)."""
+    if _NEGA_CORREZIONE.search(inciso) or _ESISTE.search(inciso):
+        return True
+    if not _PROMESSA.search(inciso):
+        return False
+    return bool(_NEGA.search(inciso)) or not _CHIEDE_O_VERIFICA.search(inciso)
 
 
 def valuta(turno: dict, eventi: list, testi_operatore: list[str], risultati_precedenti: list = (),
@@ -168,6 +197,8 @@ def valuta(turno: dict, eventi: list, testi_operatore: list[str], risultati_prec
     mancanti += [f"manca nella risposta: {t!r}" for t in attesi["contiene"] if t.lower() not in basso]
     if attesi["contiene_uno"] and not any(t.lower() in basso for t in attesi["contiene_uno"]):
         mancanti.append(f"manca nella risposta una tra: {attesi['contiene_uno']!r}")
+    if attesi.get("chiede") and not ("?" in risposta or _RICHIESTA.search(risposta)):
+        mancanti.append("manca nella risposta una domanda o una richiesta all'operatore")
     if errore:
         mancanti.append(f"errore del modello: {errore}")
 

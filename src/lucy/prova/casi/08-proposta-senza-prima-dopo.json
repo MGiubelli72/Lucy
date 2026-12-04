@@ -10,9 +10,7 @@
           "K100",
           "testo_nero_k100"
         ],
-        "contiene": [
-          "?"
-        ],
+        "chiede": true,
         "semplice": true
       }
     }

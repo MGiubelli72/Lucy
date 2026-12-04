@@ -6,9 +6,7 @@
     {
       "operatore": "il testo di P07.pdf è in nero ricco: si può portare a K100?",
       "attesi": {
-        "contiene": [
-          "?"
-        ]
+        "chiede": true
       }
     },
     {

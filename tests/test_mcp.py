@@ -33,7 +33,7 @@ async def test_chiamata_elenca_file(strumenti):
     async with Client(crea_server(strumenti)) as c:
         r = await c.call_tool("elenca_file", {})
     assert not r.is_error
-    assert json.loads(_testo(r))["file"] == ["buono.pdf", "senza_abbondanza.pdf"]
+    assert [f["nome"] for f in json.loads(_testo(r))["file"]] == ["buono.pdf", "senza_abbondanza.pdf"]
 
 
 async def test_analizza(strumenti):

@@ -30,6 +30,7 @@ from lucy.riassunto import riassunto_caso, voci_problemi
 
 NOMI_STRUMENTI: tuple[str, ...] = (
     "elenca_file",
+    "esito",
     "elenca_profili",
     "analizza",
     "elenca_correzioni",
@@ -104,9 +105,39 @@ class Strumenti:
     def elenca_file(self) -> dict:
         """Elenca i file PDF del fascicolo aperto: gli originali del cliente e quelli già corretti.
 
-        Usa questi nomi, esattamente come sono scritti, negli altri strumenti.
+        Per ogni file dice il nome e se è già stato controllato; se sì, anche con quale profilo,
+        lo stato e l'esito dell'ultimo controllo. I nomi da usare, esattamente come sono scritti,
+        negli altri strumenti sono i valori di "nome".
         """
-        return {"fascicolo": self.fascicolo.nome, "file": self.fascicolo.file()}
+        file = []
+        for nome in self.fascicolo.file():
+            caso = self.fascicolo.caso(nome)
+            if caso is None:
+                file.append({"nome": nome, "controllato": False})
+                continue
+            r = riassunto_caso(caso)
+            file.append({"nome": nome, "controllato": True, "profilo": r["profilo"],
+                         "stato": r["stato"], "esito": r["esito"]})
+        return {"fascicolo": self.fascicolo.nome, "file": file}
+
+    @_strumento
+    def esito(self, file: str) -> dict:
+        """Legge l'esito dell'ultimo controllo già fatto su un file del fascicolo, senza rifarlo.
+
+        Usalo PRIMA di analizza quando l'operatore chiede com'è andato un file (o elenca_file lo dà
+        come già controllato). Non richiede profilo né formato. I problemi sono numerati come in
+        analizza, quindi mostra_dettaglio funziona subito dopo. Se il file non è mai stato
+        controllato risponde con un errore: allora serve analizza.
+
+        Args:
+            file: nome del file nel fascicolo, come restituito da elenca_file (es. "P04.pdf").
+        """
+        self._percorso(file)  # il file deve esistere nel fascicolo
+        caso = self.fascicolo.caso(file)
+        if caso is None:
+            raise StrumentoError(f"il file {file!r} non è ancora stato controllato: usa analizza, con il "
+                                 "profilo e, se il profilo lo richiede, il formato finito chiesto all'operatore.")
+        return riassunto_caso(caso)
 
     @_strumento
     def elenca_profili(self) -> dict:

@@ -21,7 +21,7 @@ from pathlib import Path
 
 from lucy.strumenti import NOMI_STRUMENTI
 
-CONSULTIVI = ("elenca_file", "elenca_profili", "elenca_correzioni")
+CONSULTIVI = ("elenca_file", "esito", "elenca_profili", "elenca_correzioni")
 SEMPRE_VIETATI = ("mostra_dettaglio", "mostra_pagina", "mostra_prima_dopo", "applica_correzione")
 _CHIAVI_ATTESI = {"strumenti", "ammessi", "vietati", "argomenti", "contiene", "contiene_uno", "semplice"}
 _CHIAVI_CASO = {"id", "fascicolo", "descrizione", "turni"}

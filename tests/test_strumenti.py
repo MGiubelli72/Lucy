@@ -8,7 +8,35 @@ from lucy.strumenti import NOMI_STRUMENTI, Strumenti, StrumentoError
 
 
 def test_elenca_file(strumenti):
-    assert strumenti.elenca_file() == {"fascicolo": "Prova", "file": ["buono.pdf", "senza_abbondanza.pdf"]}
+    r = strumenti.elenca_file()
+    assert r["fascicolo"] == "Prova"
+    assert r["file"] == [{"nome": "buono.pdf", "controllato": False},
+                         {"nome": "senza_abbondanza.pdf", "controllato": False}]
+
+
+def test_elenca_file_con_stato(strumenti):
+    riassunto = strumenti.analizza("senza_abbondanza.pdf", "grande_formato", W, H)
+    voci = {f["nome"]: f for f in strumenti.elenca_file()["file"]}
+    assert voci["buono.pdf"] == {"nome": "buono.pdf", "controllato": False}
+    assert voci["senza_abbondanza.pdf"] == {
+        "nome": "senza_abbondanza.pdf", "controllato": True, "profilo": "grande_formato",
+        "stato": riassunto["stato"], "esito": riassunto["esito"]}
+
+
+def test_esito_legge_caso_salvato(strumenti):
+    analizzato = strumenti.analizza("senza_abbondanza.pdf", "grande_formato", W, H)
+    assert strumenti.esito("senza_abbondanza.pdf") == analizzato
+    assert strumenti.esito("senza_abbondanza.pdf")["problemi"]  # numerati: mostra_dettaglio funziona dopo
+
+
+def test_esito_file_mai_controllato(strumenti):
+    with pytest.raises(StrumentoError, match="analizza"):
+        strumenti.esito("buono.pdf")
+
+
+def test_esito_nome_non_valido(strumenti):
+    with pytest.raises(StrumentoError, match="non ammesso"):
+        strumenti.esito("../x.pdf")
 
 
 def test_elenca_profili_grande_formato(strumenti):
@@ -61,7 +89,7 @@ def test_applica_k100(strumenti, fascicolo_nero_ricco):
     assert r["modifiche"] > 0 and r["destinazione"] == "nero_ricco_testo_nero_k100.pdf"
     assert r["origine"] == "nero_ricco.pdf"
     assert str(fascicolo_nero_ricco.radice) not in json.dumps(r)
-    assert "nero_ricco_testo_nero_k100.pdf" in strumenti.elenca_file()["file"]
+    assert "nero_ricco_testo_nero_k100.pdf" in [f["nome"] for f in strumenti.elenca_file()["file"]]
 
 
 def test_correzione_inesistente(strumenti):

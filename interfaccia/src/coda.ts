@@ -20,7 +20,8 @@ function sostituisci<T extends { id: string }>(elenco: T[], nuovo: T): T[] {
 export function useCoda(): { file: FileCoda[]; consegne: Consegna[]; collegato: boolean } {
   const [file, setFile] = useState<FileCoda[]>([])
   const [consegne, setConsegne] = useState<Consegna[]>([])
-  const [collegato, setCollegato] = useState(false)
+  // vero finché un tentativo non fallisce: il banner non deve lampeggiare all'avvio
+  const [collegato, setCollegato] = useState(true)
 
   useEffect(() => {
     let chiuso = false
@@ -42,9 +43,20 @@ export function useCoda(): { file: FileCoda[]; consegne: Consegna[]; collegato: 
         const m = e as MessageEvent<string>
         const id = Number(m.lastEventId)
         if (Number.isFinite(id) && id > ultimo) ultimo = id
-        const ev = JSON.parse(m.data) as EventoCoda
+        let ev: EventoCoda
+        try {
+          ev = JSON.parse(m.data) as EventoCoda
+        } catch {
+          return // evento illeggibile: si ignora, il prossimo ricollegamento lo recupera
+        }
         if (ev.tipo === 'file') setFile((v) => sostituisci(v, ev.dati as FileCoda))
         else if (ev.tipo === 'consegna') setConsegne((v) => sostituisci(v, ev.dati as Consegna))
+      })
+      // il server conosce meno eventi di quelli già visti (dati azzerati): si riparte da zero
+      flusso.addEventListener('riparti', () => {
+        flusso?.close()
+        ultimo = 0
+        void avvia()
       })
     }
 

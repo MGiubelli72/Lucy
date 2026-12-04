@@ -120,3 +120,6 @@ h1, h2 { margin: 0; }
 /* trascinamento su tutta la pagina */
 .zona-rilascio { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(29, 78, 216, 0.12); border: 4px dashed #1D4ED8; pointer-events: none; }
 .zona-rilascio p { margin: 0; padding: 16px 28px; border-radius: 12px; background: #FFFFFF; color: #1D4ED8; font-size: 18px; font-weight: 600; }
+.stato-produzione { flex: none; padding: 2px 8px; border-radius: 999px; background: #E3ECFD; color: #123A99; font-size: 12px; font-weight: 600; }
+.riga-caricamento { align-self: center; color: #4A525C; font-size: 13px; }
+.titolo-markdown { font-weight: 700; margin: 0 0 4px; }

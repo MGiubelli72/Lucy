@@ -8,10 +8,10 @@ interface Props {
   filtro: Filtro
   conteggi: { miei: number; tutti: number }
   onFiltro: (f: Filtro) => void
-  onCambiaOperatore: (id: string) => void
+  onEsci: () => void
 }
 
-export function Testata({ config, operatore, filtro, conteggi, onFiltro, onCambiaOperatore }: Props) {
+export function Testata({ config, operatore, filtro, conteggi, onFiltro, onEsci }: Props) {
   const [menuAperto, setMenuAperto] = useState(false)
   return (
     <header className="testata">
@@ -32,21 +32,15 @@ export function Testata({ config, operatore, filtro, conteggi, onFiltro, onCambi
 
       <div className="operatore">
         <button type="button" className="chip-operatore" aria-haspopup="menu" aria-expanded={menuAperto}
-          aria-label={`Operatore: ${operatore.nome}. Cambia operatore`} onClick={() => setMenuAperto((v) => !v)}>
+          aria-label={`Operatore: ${operatore.nome}. Apri il menu`} onClick={() => setMenuAperto((v) => !v)}>
           <span className="sigla">{operatore.sigla}</span>
           {operatore.nome}
         </button>
         {menuAperto && (
-          <ul className="menu-operatori" role="menu" aria-label="Cambia operatore">
-            {config.operatori.map((o) => (
-              <li key={o.id} role="none">
-                <button type="button" role="menuitem" aria-current={o.id === operatore.id}
-                  onClick={() => { setMenuAperto(false); if (o.id !== operatore.id) onCambiaOperatore(o.id) }}>
-                  <span className="sigla">{o.sigla}</span>
-                  {o.nome}
-                </button>
-              </li>
-            ))}
+          <ul className="menu-operatori" role="menu" aria-label="Operatore">
+            <li role="none">
+              <button type="button" role="menuitem" onClick={() => { setMenuAperto(false); onEsci() }}>Esci</button>
+            </li>
           </ul>
         )}
       </div>

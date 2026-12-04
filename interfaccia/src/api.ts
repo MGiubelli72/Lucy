@@ -97,6 +97,11 @@ export async function scegliOperatore(id: string): Promise<Operatore> {
   return r.operatore
 }
 
+/** Esci: il server cancella il cookie dell'operatore. */
+export async function esci(): Promise<void> {
+  await chiama<{ ok: boolean }>('/api/io', { method: 'DELETE' })
+}
+
 export const coda = () => chiama<StatoCoda>('/api/coda')
 
 export async function riprova(id: string): Promise<FileCoda> {
@@ -147,7 +152,11 @@ function evento(blocco: string): EventoChat | null {
     else if (campo === 'data') dati.push(valore)
   }
   if (nome !== 'chat' || dati.length === 0) return null
-  return JSON.parse(dati.join('\n')) as EventoChat
+  try {
+    return JSON.parse(dati.join('\n')) as EventoChat
+  } catch {
+    return { tipo: 'errore', messaggio: 'Ho ricevuto una risposta che non riesco a leggere. Riprova.' }
+  }
 }
 
 /** Legge il corpo SSE: blocchi separati da riga vuota, anche spezzati fra due pezzi letti. */

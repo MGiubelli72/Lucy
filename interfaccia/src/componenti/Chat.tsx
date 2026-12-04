@@ -22,6 +22,8 @@ interface Props {
   avviso: AvvisoCaricamento | null
   invia: (testo: string) => AsyncGenerator<EventoChat>
   onFile: (file: File[]) => void
+  /** Quanti file si stanno caricando adesso (0 = nessun caricamento in corso). */
+  inCaricamento?: number
 }
 
 function Ingrandita({ url, didascalia, onChiudi }: { url: string; didascalia: string; onChiudi: () => void }) {
@@ -43,7 +45,7 @@ function Ingrandita({ url, didascalia, onChiudi }: { url: string; didascalia: st
   )
 }
 
-export function Chat({ nomeAssistente, consegna, avviso, invia, onFile }: Props) {
+export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCaricamento = 0 }: Props) {
   const [messaggi, setMessaggi] = useState<Messaggio[]>([])
   const [testo, setTesto] = useState('')
   const [risponde, setRisponde] = useState(false)
@@ -88,7 +90,12 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, onFile }: Props)
     setTesto('')
     setMessaggi((m) => [...m, { tipo: 'operatore', testo: t }])
     try {
-      for await (const ev of invia(t)) applica(ev)
+      let concluso = false // `fine` o `errore` ricevuti: altrimenti il flusso si è chiuso a metà
+      for await (const ev of invia(t)) {
+        if (ev.tipo === 'fine' || ev.tipo === 'errore') concluso = true
+        applica(ev)
+      }
+      if (!concluso) applica({ tipo: 'errore', messaggio: 'Risposta interrotta: riprova.' })
     } catch (e) {
       applica({ tipo: 'errore', messaggio: e instanceof Error ? e.message : 'Non riesco a parlare con il server.' })
     } finally {
@@ -142,6 +149,11 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, onFile }: Props)
               )
           }
         })}
+        {inCaricamento > 0 && (
+          <div className="riga-caricamento" role="status">
+            {inCaricamento === 1 ? 'Caricamento di 1 file…' : `Caricamento di ${inCaricamento} file…`}
+          </div>
+        )}
       </div>
       <form className="chat-scrittura" onSubmit={(e) => { e.preventDefault(); void manda() }}>
         <input ref={sceltaFile} type="file" multiple hidden aria-label="Scegli i file da caricare"

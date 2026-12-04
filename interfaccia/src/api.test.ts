@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { carica, ErroreApi, inviaMessaggio, leggiFlusso, type EventoChat } from './api'
+import { carica, ErroreApi, esci, inviaMessaggio, leggiFlusso, type EventoChat } from './api'
 
 function flusso(pezzi: string[]): Response {
   const codifica = new TextEncoder()
@@ -76,5 +76,22 @@ describe('inviaMessaggio', () => {
     expect(ev).toEqual([{ tipo: 'fine' }])
     expect(JSON.parse(mock.mock.calls[0][1].body)).toEqual({ messaggio: 'ciao' })
     await expect((async () => { for await (const _ of inviaMessaggio('ancora')) void _ })()).rejects.toMatchObject({ stato: 409 })
+  })
+})
+
+describe('JSON malformato e uscita', () => {
+  test('un evento di chat con JSON illeggibile diventa un errore in italiano', async () => {
+    const r = flusso(['event: chat\ndata: {non json\n\n'])
+    const v = await tutti(r)
+    expect(v).toHaveLength(1)
+    expect(v[0].tipo).toBe('errore')
+    expect(v[0].tipo === 'errore' && v[0].messaggio).toMatch(/non riesco a leggere/)
+  })
+
+  test('esci chiama DELETE /api/io', async () => {
+    const fetchFinto = vi.fn(async () => new Response('{"ok":true}'))
+    vi.stubGlobal('fetch', fetchFinto)
+    await esci()
+    expect(fetchFinto).toHaveBeenCalledWith('/api/io', { method: 'DELETE' })
   })
 })

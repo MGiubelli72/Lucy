@@ -34,6 +34,7 @@ class Esito:
     errore: str | None
     promesse_correzione: list[str] = field(default_factory=list)
     giro: int = 1
+    secondi_totali: float | None = None  # dall'invio del messaggio alla risposta completa
 
     def riuscito(self) -> bool:
         return self.strumenti_ok and not (self.numeri_inventati or self.correzioni_inventate
@@ -175,4 +176,5 @@ def valuta(turno: dict, eventi: list, testi_operatore: list[str], risultati_prec
                  numeri_inventati=inventati, correzioni_inventate=correzioni_inventate, mancanti=mancanti,
                  secondi_prima_parola=fine.secondi_prima_parola if fine else None, risposta=risposta,
                  strumenti_usati=usati, semplice=bool(attesi["semplice"]), errore=errore,
-                 promesse_correzione=_promesse(eventi, correzioni_consultate))
+                 promesse_correzione=_promesse(eventi, correzioni_consultate),
+                 secondi_totali=getattr(fine, "secondi_totali", None))

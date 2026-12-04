@@ -148,3 +148,37 @@ def test_config_da_ambiente(monkeypatch):
     monkeypatch.setenv("LUCY_MODELLO", "qwen")
     c = ConfigModello.da_ambiente()
     assert c.url == "http://127.0.0.1:1234/v1" and c.nome == "qwen" and c.chiave == "nessuna"
+
+
+# --- ragionamento acceso/spento (Task 11) -------------------------------------------------
+
+@pytest.mark.parametrize("valore,atteso", [("0", False), ("no", False), ("falso", False), ("false", False),
+                                           ("NO", False), ("False", False), ("1", True), ("si", True),
+                                           ("", True)])
+def test_config_ragionamento_da_ambiente(monkeypatch, valore, atteso):
+    monkeypatch.setenv("LUCY_RAGIONAMENTO", valore)
+    assert ConfigModello.da_ambiente().ragionamento is atteso
+
+
+def test_config_ragionamento_assente_acceso(monkeypatch):
+    monkeypatch.delenv("LUCY_RAGIONAMENTO", raising=False)
+    assert ConfigModello.da_ambiente().ragionamento is True
+
+
+def test_modello_ragionamento_spento_manda_enable_thinking_false():
+    m = modello_openai(ConfigModello("http://127.0.0.1:9/v1", "x", ragionamento=False))
+    assert m.settings["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
+
+
+def test_modello_ragionamento_acceso_senza_impostazioni():
+    m = modello_openai(ConfigModello("http://127.0.0.1:9/v1", "x"))
+    assert not m.settings
+
+
+async def test_fine_ha_secondi_totali(strumenti):
+    async def stream(messages, info):
+        yield "ciao"
+
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), "Marco"), "ciao")
+    fine = ev[-1]
+    assert fine.secondi_totali is not None and fine.secondi_totali >= fine.secondi_prima_parola

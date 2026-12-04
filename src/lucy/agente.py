@@ -21,7 +21,7 @@ from pydantic_ai.exceptions import AgentRunError, ModelAPIError
 from pydantic_ai.messages import (FunctionToolCallEvent, FunctionToolResultEvent, ModelMessage, PartDeltaEvent,
                                   PartStartEvent, TextPart, TextPartDelta, ToolCallPart)
 from pydantic_ai.models import Model
-from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 
 from lucy.strumenti import NOMI_STRUMENTI, Strumenti, StrumentoError
@@ -40,17 +40,23 @@ class ConfigModello:
     url: str
     nome: str
     chiave: str = "nessuna"
+    ragionamento: bool = True  # False: vLLM non fa ragionare il modello (enable_thinking spento)
 
     @classmethod
     def da_ambiente(cls) -> ConfigModello:
         return cls(url=os.environ.get("LUCY_MODELLO_URL") or "http://127.0.0.1:1234/v1",
                    nome=os.environ.get("LUCY_MODELLO") or "lucy",
-                   chiave=os.environ.get("LUCY_MODELLO_CHIAVE") or "nessuna")
+                   chiave=os.environ.get("LUCY_MODELLO_CHIAVE") or "nessuna",
+                   ragionamento=os.environ.get("LUCY_RAGIONAMENTO", "").strip().lower()
+                   not in ("0", "no", "falso", "false"))
 
 
 def modello_openai(c: ConfigModello) -> Model:
     """Modello con API compatibile OpenAI (LM Studio sul Mac, vLLM sul PGX)."""
-    return OpenAIChatModel(c.nome, provider=OpenAIProvider(base_url=c.url, api_key=c.chiave))
+    impostazioni = None if c.ragionamento else \
+        OpenAIChatModelSettings(extra_body={"chat_template_kwargs": {"enable_thinking": False}})
+    return OpenAIChatModel(c.nome, provider=OpenAIProvider(base_url=c.url, api_key=c.chiave),
+                           settings=impostazioni)
 
 
 # --- eventi ------------------------------------------------------------------------------
@@ -84,6 +90,7 @@ class Immagine:
 class Fine:
     storia: list[ModelMessage] = field(repr=False)
     secondi_prima_parola: float | None  # dal messaggio alla prima uscita del modello (testo o chiamata)
+    secondi_totali: float | None = None  # dal messaggio alla risposta completa
 
 
 @dataclass(frozen=True)
@@ -168,7 +175,7 @@ class Lucy:
                             img = contenuto["immagine"]
                             yield Immagine(img.get("file", ""), img.get("didascalia", ""))
                     elif isinstance(e, AgentRunResultEvent):
-                        yield Fine(e.result.all_messages(), prima)
+                        yield Fine(e.result.all_messages(), prima, round(time.monotonic() - t0, 3))
         except ModelAPIError as e:
             yield ErroreModello(f"modello non raggiungibile su {self._url()}: {e}")
         except AgentRunError as e:

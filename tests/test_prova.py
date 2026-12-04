@@ -296,3 +296,54 @@ def test_main_modello_spento(monkeypatch, capsys, tmp_path):
     assert main(["--solo", "saluto", "--risultati", str(tmp_path)]) == 2
     out = capsys.readouterr()
     assert "non raggiungibile" in out.err and "Traceback" not in out.err + out.out
+
+
+# --- tempi completi e ragionamento (Task 11) -------------------------------------------------
+
+def test_valuta_riporta_secondi_totali():
+    t = _norm(_turno())
+    e = valuta(t, [Testo("ciao"), Fine([], 0.5, 3.25)], [])
+    assert e.secondi_totali == 3.25 and e.secondi_prima_parola == 0.5
+
+
+def test_riepilogo_tempi_totali():
+    esiti = [_esito(0, secondi_totali=2.0, strumenti_usati=[]),
+             _esito(1, secondi_totali=10.0, strumenti_usati=["analizza"], semplice=False),
+             _esito(2, secondi_totali=30.0, strumenti_usati=["esito"], semplice=False),
+             _esito(3, secondi_totali=None)]
+    r = riepilogo(esiti)
+    assert r["mediana_totale_s"] == 10.0 and r["massimo_totale_s"] == 30.0
+    assert r["mediana_totale_strumenti_s"] == 20.0 and r["massimo_totale_strumenti_s"] == 30.0
+    assert r["turni_totali_misurati"] == 3 and r["turni_con_strumenti_misurati"] == 2
+    vuoto = riepilogo([_esito(0)])
+    assert vuoto["mediana_totale_s"] is None and vuoto["massimo_totale_strumenti_s"] is None
+
+
+def test_report_intestazione_ragionamento(tmp_path):
+    esiti = [_esito(0, secondi_totali=4.0)]
+    acceso = scrivi_report(esiti, "m", tmp_path / "a")
+    spento = scrivi_report(esiti, "m", tmp_path / "b", ragionamento=False)
+    assert "ragionamento acceso" in acceso.read_text() and "-senza-ragionamento" not in acceso.parent.name
+    testo = spento.read_text()
+    assert "ragionamento spento" in testo and spento.parent.name.endswith("-senza-ragionamento")
+    assert "Tempo totale" in testo
+    assert json.loads(spento.with_suffix(".json").read_text())["ragionamento"] is False
+
+
+def test_main_senza_ragionamento(monkeypatch, tmp_path, capsys):
+    from lucy.prova import esegui
+    viste = []
+    monkeypatch.delenv("LUCY_RAGIONAMENTO", raising=False)
+
+    async def finta(casi, modello, cartella, **kw):
+        return [_esito(0)]
+
+    monkeypatch.setattr(esegui, "esegui_batteria", finta)
+    monkeypatch.setattr(esegui, "modello_openai", lambda c: viste.append(c.ragionamento))
+    esegui.main(["--solo", "saluto", "--senza-ragionamento", "--risultati", str(tmp_path)])
+    assert viste == [False]
+    assert "ragionamento spento" in capsys.readouterr().out
+    assert next(tmp_path.iterdir()).name.endswith("-senza-ragionamento")
+    viste.clear()
+    esegui.main(["--solo", "saluto", "--risultati", str(tmp_path / "x")])
+    assert viste == [True]

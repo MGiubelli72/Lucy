@@ -10,12 +10,14 @@ dependencies = [
     "mcp==2.3.*",
     "pikepdf>=10.17.0",
     "pillow>=13.0.0",
+    "sse-starlette==3.7.*",
 ]
 
 [project.scripts]
 lucy-mcp = "lucy.mcp_server:main"
 lucy-chat = "lucy.chat_cli:main"
 lucy-prova = "lucy.prova.esegui:main"
+lucy-pagina = "lucy.pagina.avvio:main"
 
 [build-system]
 requires = ["uv_build>=0.11.7,<0.12.0"]

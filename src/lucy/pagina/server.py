@@ -40,10 +40,39 @@ COOKIE = "operatore"
 PING_SECONDI = 15
 MAX_FILE_CARICATI = 10_000
 MOTIVO_NON_RIUSCITO = "caricamento non riuscito"
+MOTIVO_NOME = "nome di file non ammesso"
+MARGINE_PER_FILE = 4 * 1024  # intestazioni multipart e campo «percorso» di ogni file
+MARGINE_FISSO = 1024 * 1024
 
 log = logging.getLogger(__name__)
 
 _VIETATI_NEL_NOME = re.compile(r"[\x00-\x1f\x7f/\\:]")
+
+
+class CorpoTroppoGrande(Exception):
+    """Il corpo del caricamento supera il tetto complessivo."""
+
+
+def tetto_caricamento(limite_byte: int) -> int:
+    """Byte massimi del corpo di un caricamento: tutti i file al limite più le intestazioni."""
+    return MAX_FILE_CARICATI * (limite_byte + MARGINE_PER_FILE) + MARGINE_FISSO
+
+
+def _conta_byte(receive, tetto: int):
+    """Avvolge `receive`: oltre `tetto` byte ricevuti solleva `CorpoTroppoGrande` (vale anche se
+    Content-Length manca o è falso)."""
+    letti = 0
+
+    async def ricevi():
+        nonlocal letti
+        messaggio = await receive()
+        if messaggio["type"] == "http.request":
+            letti += len(messaggio.get("body", b""))
+            if letti > tetto:
+                raise CorpoTroppoGrande(f"corpo oltre {tetto} byte")
+        return messaggio
+
+    return ricevi
 
 
 class ErroreApi(Exception):
@@ -159,6 +188,23 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
     async def carica(request: Request):
         op = chi(request)
         limite = imp.limite_mb * 1024 * 1024
+        tetto = tetto_caricamento(limite)
+        troppo = ErroreApi(413, f"caricamento troppo grande: al massimo {MAX_FILE_CARICATI} file "
+                                f"da {imp.limite_mb} MB ciascuno")
+        dichiarato = request.headers.get("content-length")
+        if dichiarato is not None:
+            try:
+                if int(dichiarato) > tetto:
+                    raise troppo
+            except ValueError:
+                raise ErroreApi(400, "Content-Length non valido") from None
+        request = Request(request.scope, receive=_conta_byte(request.receive, tetto))
+        try:
+            return await _carica(request, op, limite)
+        except CorpoTroppoGrande:
+            raise troppo from None
+
+    async def _carica(request: Request, op: Operatore, limite: int):
         async with request.form(max_files=MAX_FILE_CARICATI, max_fields=MAX_FILE_CARICATI) as modulo:
             caricati = [f for f in modulo.getlist("file") if isinstance(f, UploadFile)]
             percorsi = [p for p in modulo.getlist("percorso") if isinstance(p, str)]
@@ -176,8 +222,10 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
                 for i in indici:
                     try:
                         nome = nome_sicuro(nomi[i])
+                        if _VIETATI_NEL_NOME.search(nome):  # anche «:» (flussi NTFS, Mac classico)
+                            raise NomeNonValido(nome)
                     except NomeNonValido:
-                        rifiutati.append({"nome": nomi[i], "motivo": "nome di file non ammesso"})
+                        rifiutati.append({"nome": nomi[i], "motivo": MOTIVO_NOME})
                         continue
                     parziale = arrivo / f"{i}.pdf"
                     try:
@@ -275,8 +323,13 @@ def _registra(coda: Coda, lavori: Lavori, consegne_dir: Path, op: Operatore, nom
     accettati = []
     for i, nome_file, parziale in salvati:
         finale = nome_libero(originali, nome_file)
+        destinazione = originali / finale
+        if (_VIETATI_NEL_NOME.search(finale) or destinazione.resolve().parent != originali.resolve()):
+            parziale.unlink(missing_ok=True)
+            rifiutati.append({"nome": nomi[i], "motivo": MOTIVO_NOME})
+            continue
         try:
-            parziale.replace(originali / finale)
+            parziale.replace(destinazione)
         except OSError:
             log.exception("spostamento di %r non riuscito", nomi[i])
             parziale.unlink(missing_ok=True)

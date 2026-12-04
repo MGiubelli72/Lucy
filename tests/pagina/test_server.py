@@ -357,3 +357,91 @@ def test_avvio(monkeypatch, tmp_path, capsys):
     assert visti["host"] == "127.0.0.1" and visti["port"] == 8123
     assert visti["app"].state.impostazioni.dati == tmp_path / "d"
     assert "http://127.0.0.1:8123" in capsys.readouterr().out
+
+
+# --- correzioni di sicurezza (giro 1) ----------------------------------------------------
+
+@pytest.mark.parametrize("percorso", ["Rossi/a:b.pdf", "Rossi/c\x7fd.pdf"])
+def test_nome_file_con_caratteri_vietati_rifiutato(client, pdf_buono, imp, percorso):
+    entra(client, "op1")
+    r = carica(client, (percorso, pdf_buono), ("Rossi/buono.pdf", pdf_buono))
+    assert r.status_code == 201, r.text
+    d = r.json()
+    assert [f["nome"] for f in d["accettati"]] == ["buono.pdf"]
+    assert d["rifiutati"] == [{"nome": percorso, "motivo": "nome di file non ammesso"}]
+    originali = cartella_consegna(imp.dati, d["consegna"]["id"]) / "originali"
+    assert [p.name for p in originali.iterdir()] == ["buono.pdf"]
+
+
+def test_nome_che_uscirebbe_da_originali_rifiutato(client, pdf_buono, imp, monkeypatch):
+    import lucy.pagina.server as server
+
+    vero = server.nome_libero
+    monkeypatch.setattr(server, "nome_libero",
+                        lambda cartella, nome: "../fuori.pdf" if nome == "x.pdf" else vero(cartella, nome))
+    entra(client, "op1")
+    d = carica(client, ("x.pdf", pdf_buono), ("buono.pdf", pdf_buono)).json()
+    assert [f["nome"] for f in d["accettati"]] == ["buono.pdf"]
+    assert d["rifiutati"] == [{"nome": "x.pdf", "motivo": "nome di file non ammesso"}]
+    assert not list(imp.dati.rglob("fuori.pdf"))
+
+
+def _multipart(n: int, dimensione: int) -> tuple[bytes, str]:
+    confine = "confine-di-prova"
+    parti = []
+    for i in range(n):
+        parti.append(f'--{confine}\r\nContent-Disposition: form-data; name="percorso"\r\n\r\nf{i}.pdf\r\n'.encode())
+        parti.append(f'--{confine}\r\nContent-Disposition: form-data; name="file"; filename="f{i}.pdf"\r\n'
+                     f"Content-Type: application/pdf\r\n\r\n".encode() + b"%PDF" + b"0" * (dimensione - 4) + b"\r\n")
+    parti.append(f"--{confine}--\r\n".encode())
+    return b"".join(parti), f"multipart/form-data; boundary={confine}"
+
+
+@pytest.fixture
+def tetto_piccolo(monkeypatch):
+    import lucy.pagina.server as server
+
+    monkeypatch.setattr(server, "MAX_FILE_CARICATI", 2)  # tetto ≈ 2 × 1 MB + margini
+    return server.tetto_caricamento(1024 * 1024)
+
+
+def _nessuna_traccia(client, imp):
+    assert client.get("/api/coda").json()["consegne"] == []
+    assert not list((imp.dati / "arrivi").glob("*"))
+
+
+def test_corpo_dichiarato_troppo_grande_413(client, imp, tetto_piccolo):
+    entra(client, "op1")
+    corpo, tipo = _multipart(4, 900 * 1024)
+    assert len(corpo) > tetto_piccolo
+    r = client.post("/api/consegne", content=corpo, headers={"Content-Type": tipo})
+    assert r.status_code == 413 and r.json()["errore"]
+    _nessuna_traccia(client, imp)
+
+
+def test_corpo_senza_content_length_troppo_grande_413(client, imp, tetto_piccolo):
+    entra(client, "op1")
+    corpo, tipo = _multipart(4, 900 * 1024)
+
+    def a_pezzi():  # trasferimento a blocchi: nessun Content-Length
+        for i in range(0, len(corpo), 64 * 1024):
+            yield corpo[i:i + 64 * 1024]
+
+    r = client.post("/api/consegne", content=a_pezzi(), headers={"Content-Type": tipo})
+    assert r.status_code == 413 and r.json()["errore"]
+    _nessuna_traccia(client, imp)
+
+
+def test_content_length_falso_413(client, imp, tetto_piccolo):
+    entra(client, "op1")
+    corpo, tipo = _multipart(4, 900 * 1024)
+    r = client.post("/api/consegne", content=corpo, headers={"Content-Type": tipo, "Content-Length": "1000"})
+    assert r.status_code == 413 and r.json()["errore"]
+    _nessuna_traccia(client, imp)
+
+
+def test_sotto_il_tetto_si_carica(client, tetto_piccolo):
+    entra(client, "op1")
+    corpo, tipo = _multipart(2, 900 * 1024)
+    r = client.post("/api/consegne", content=corpo, headers={"Content-Type": tipo})
+    assert r.status_code == 201 and len(r.json()["accettati"]) == 2

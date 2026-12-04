@@ -1,23 +1,43 @@
 import { useEffect, useState } from 'react'
-import { configurazione, io, scegliOperatore, type Configurazione, type Operatore } from './api'
+import { carica, configurazione, ErroreApi, inviaMessaggio, io, scegliOperatore, type Configurazione, type Operatore, type Rifiutato } from './api'
 import { useCoda } from './coda'
 import { dividi, type Filtro } from './colonne'
+import { Chat, type AvvisoCaricamento } from './componenti/Chat'
 import { ColonnaDestra } from './componenti/ColonnaDestra'
 import { DaGestire } from './componenti/DaGestire'
 import { SceltaOperatore } from './componenti/SceltaOperatore'
 import { Testata } from './componenti/Testata'
+import { ZonaTrascinamento } from './componenti/ZonaTrascinamento'
+import type { Elemento } from './trascina'
 
 function Pagina({ config, operatore, cambia }: {
   config: Configurazione
   operatore: Operatore
   cambia: (id: string) => void
 }) {
-  const { file, collegato } = useCoda()
+  const { file, consegne, collegato } = useCoda()
+  const [avviso, setAvviso] = useState<AvvisoCaricamento | null>(null)
   const [filtro, setFiltro] = useState<Filtro>('miei')
   const colonne = dividi(file, filtro, operatore.id, new Date())
+  // l'ultima consegna dell'operatore: quella su cui lavora Lucy (stessa regola del server)
+  const sue = consegne.filter((k) => k.operatore === operatore.id)
+  const consegnaAttiva = sue.reduce<(typeof sue)[number] | null>((a, k) => (a === null || k.creata >= a.creata ? k : a), null)
+
+  const caricaElementi = (elementi: Elemento[]) => {
+    const righe = (r: Rifiutato[]) => r.map((x) => `${x.nome}: ${x.motivo}`)
+    const segnala = (r: string[]) => setAvviso((a) => ({ id: (a?.id ?? 0) + 1, righe: r }))
+    carica(elementi)
+      .then((esito) => {
+        if (esito.rifiutati.length) segnala(['Alcuni file non sono stati caricati:', ...righe(esito.rifiutati)])
+      })
+      .catch((e) => {
+        const r = e instanceof ErroreApi ? [e.message, ...righe(e.rifiutati)] : ['Non riesco a caricare i file.']
+        segnala(r)
+      })
+  }
 
   return (
-    <div className="pagina">
+    <ZonaTrascinamento onElementi={caricaElementi}>
       <Testata
         config={config}
         operatore={operatore}
@@ -32,9 +52,13 @@ function Pagina({ config, operatore, cambia }: {
         </div>
       )}
       <main className="colonne">
-        <section className="chat" aria-label={`Chat con ${config.nome_assistente}`}>
-          <h2 className="titolo-riquadro">Chat con {config.nome_assistente}</h2>
-        </section>
+        <Chat
+          nomeAssistente={config.nome_assistente}
+          consegna={consegnaAttiva}
+          avviso={avviso}
+          invia={inviaMessaggio}
+          onFile={(fs) => caricaElementi(fs.map((f) => ({ file: f, percorso: f.name })))}
+        />
         <DaGestire file={colonne.daGestire} filtro={filtro} />
         <ColonnaDestra
           inElaborazione={colonne.inElaborazione}
@@ -43,7 +67,7 @@ function Pagina({ config, operatore, cambia }: {
           operatori={config.operatori}
         />
       </main>
-    </div>
+    </ZonaTrascinamento>
   )
 }
 

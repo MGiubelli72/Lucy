@@ -5,6 +5,10 @@ rendering resta in serie e, se il motore muore (memoria, crash di una libreria),
 piedi. Alla fine di ogni lavoro una callback (in un thread dell'executor) salva il caso nel
 fascicolo della consegna e sposta il file nella coda con `stato_da_caso`.
 
+Le callback dei futuri non fanno nulla nel thread interno del pool (che in caso di crollo le chiama
+con il lock interno del pool preso): passano la fine del lavoro a un thread dedicato, così il lock
+di `Lavori` e quello del pool non si prendono mai in ordine inverso.
+
 Se il processo figlio muore, `ProcessPoolExecutor` fa fallire con `BrokenProcessPool` tutti i
 lavori ancora aperti in quel pool. Con un solo processo e una coda FIFO il lavoro in corso è il più
 vecchio fra quelli aperti: solo quello va in «Errore tecnico»; gli altri si rimandano a un pool nuovo.
@@ -15,7 +19,7 @@ from __future__ import annotations
 import logging
 import multiprocessing
 import threading
-from concurrent.futures import Future, ProcessPoolExecutor
+from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from typing import Callable
@@ -80,9 +84,12 @@ class Lavori:
         self._funzione = funzione
         self._cond = threading.Condition()
         self._pool = _nuovo_pool()
+        # un solo thread per le fini dei lavori: in ordine, mai nel thread interno del pool
+        self._fini = ThreadPoolExecutor(max_workers=1, thread_name_prefix="lucy-lavori")
         # lavori aperti, in ordine d'invio: future -> (file_id, pool in cui gira)
         self._aperti: dict[Future, tuple[str, ProcessPoolExecutor]] = {}
-        self._colpevoli: dict[int, Future] = {}  # id(pool rotto) -> lavoro che lo ha rotto
+        # pool rotto -> lavoro che lo ha rotto; la voce sparisce quando il pool non ha più lavori aperti
+        self._colpevoli: dict[ProcessPoolExecutor, Future] = {}
         self._chiuso = False
 
     # --- interfaccia ---
@@ -122,11 +129,12 @@ class Lavori:
 
     def chiudi(self) -> None:
         """Annulla i lavori in attesa (restano `in_elaborazione`: li riprende `riprendi`) e aspetta
-        la fine di quello in corso."""
+        la fine di quello in corso e delle loro callback."""
         with self._cond:
             self._chiuso = True
             pool = self._pool
         pool.shutdown(wait=True, cancel_futures=True)
+        self._fini.shutdown(wait=True)
 
     # --- interno ---
     def _invia(self, file_id: str, sostituisce: Future | None = None) -> None:
@@ -139,8 +147,11 @@ class Lavori:
         with self._cond:
             if self._chiuso:
                 raise RuntimeError("i lavori sono chiusi")
-            if any(fid == file_id for fu, (fid, _) in self._aperti.items() if fu is not sostituisce):
-                return  # già in coda nel motore: niente doppioni
+            # già in coda nel motore: niente doppioni (un lavoro già finito non conta: la sua
+            # callback può essere ancora in corso quando arriva la Riprova)
+            if any(fid == file_id for fu, (fid, _) in self._aperti.items()
+                   if fu is not sostituisce and not fu.done()):
+                return
             try:
                 futuro = self._pool.submit(self._funzione, *argomenti)
             except (BrokenProcessPool, RuntimeError):
@@ -149,14 +160,18 @@ class Lavori:
             self._aperti[futuro] = (file_id, self._pool)
             if sostituisce is not None:
                 self._aperti.pop(sostituisce, None)
-        # fuori dal lock: se il futuro è già finito la callback gira subito in questo thread
-        futuro.add_done_callback(self._fine)
+        futuro.add_done_callback(self._passa_la_fine)
+
+    def _passa_la_fine(self, futuro: Future) -> None:
+        """Gira nel thread interno del pool (anche con il suo lock preso): non tocca `_cond`."""
+        try:
+            self._fini.submit(self._fine, futuro)
+        except RuntimeError:  # thread delle fini già chiuso: lo si gestisce qui
+            self._fine(futuro)
 
     def _sostituisci_pool(self, rotto: ProcessPoolExecutor) -> None:
-        """Con il lock preso: se `rotto` è ancora il pool attuale ne crea uno nuovo.
-
-        Il pool rotto non si chiude con `shutdown`: si ripulisce da solo, e le callback dei suoi
-        futuri girano con il suo lock interno preso (`shutdown` lì dentro resterebbe bloccato)."""
+        """Con il lock preso: se `rotto` è ancora il pool attuale ne crea uno nuovo (il pool rotto
+        si ripulisce da solo)."""
         if self._pool is rotto and not self._chiuso:
             self._pool = _nuovo_pool()
 
@@ -182,18 +197,20 @@ class Lavori:
         finally:
             with self._cond:
                 self._aperti.pop(futuro, None)
+                if pool in self._colpevoli and not any(p is pool for _, p in self._aperti.values()):
+                    del self._colpevoli[pool]
                 self._cond.notify_all()
 
     def _pool_rotto(self, futuro: Future, file_id: str, pool: ProcessPoolExecutor,
                     e: BrokenProcessPool) -> None:
         with self._cond:
-            colpevole = self._colpevoli.get(id(pool))
+            colpevole = self._colpevoli.get(pool)
             if colpevole is None:
                 # un solo processo e coda FIFO: era in corso il più vecchio lavoro non riuscito
                 colpevole = next(fu for fu, (_, p) in self._aperti.items()
                                  if p is pool and not (fu.done() and not fu.cancelled()
                                                        and fu.exception() is None))
-                self._colpevoli[id(pool)] = colpevole
+                self._colpevoli[pool] = colpevole
             self._sostituisci_pool(pool)
             chiuso = self._chiuso
         if futuro is colpevole:

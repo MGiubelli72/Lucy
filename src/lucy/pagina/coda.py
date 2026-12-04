@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import tempfile
 import threading
@@ -19,6 +20,8 @@ Voce = Literal["errore_da_risolvere", "serve_informazione", "errore_tecnico"]
 
 MAX_PROBLEMI = 5
 
+log = logging.getLogger(__name__)
+
 _TRANSIZIONI: dict[str, set[str]] = {
     "in_arrivo": {"in_elaborazione"},
     "in_elaborazione": {"da_gestire", "pronto"},
@@ -30,6 +33,10 @@ _TRANSIZIONI: dict[str, set[str]] = {
 
 class TransizioneNonValida(Exception):
     pass
+
+
+class ErroreCoda(Exception):
+    """Dati della coda su disco danneggiati in modo non recuperabile."""
 
 
 def _ora() -> str:
@@ -110,19 +117,43 @@ class Coda:
 
     # --- disco ---
     def _carica(self) -> None:
-        if self._coda.is_file():
-            d = json.loads(self._coda.read_text(encoding="utf-8"))
-            self._consegne = {c["id"]: Consegna(**c) for c in d.get("consegne", [])}
-            self._file = {f["id"]: FileCoda(**f) for f in d.get("file", [])}
+        try:
+            if self._coda.is_file():
+                d = json.loads(self._coda.read_text(encoding="utf-8"))
+                self._consegne = {c["id"]: Consegna(**c) for c in d.get("consegne", [])}
+                self._file = {f["id"]: FileCoda(**f) for f in d.get("file", [])}
+        except (ValueError, KeyError, TypeError) as e:
+            log.warning("coda.json illeggibile (%s): ricostruito dagli eventi", e)
+            self._consegne, self._file = {}, {}
         if self._eventi_path.is_file():
-            for riga in self._eventi_path.read_text(encoding="utf-8").splitlines():
-                if riga.strip():
-                    self._eventi.append(Evento(**json.loads(riga)))
+            righe = self._eventi_path.read_bytes().splitlines(keepends=True)
+            buone = 0  # byte da tenere
+            for i, riga in enumerate(righe):
+                try:
+                    ev = Evento(**json.loads(riga.decode("utf-8")))
+                    if ev.id != len(self._eventi) + 1:
+                        raise ValueError(f"id {ev.id} non contiguo")
+                except (ValueError, TypeError) as e:
+                    if i == len(righe) - 1:
+                        log.warning("ultima riga di eventi.jsonl non valida (%s): scartata", e)
+                        with open(self._eventi_path, "r+b") as f:
+                            f.truncate(buone)
+                        break
+                    raise ErroreCoda(f"eventi.jsonl danneggiato alla riga {i + 1}: {e}") from e
+                self._eventi.append(ev)
+                buone += len(riga)
+        # gli eventi portano l'entita' intera: l'ultimo di ciascuna e' lo stato vero
+        # (copre un arresto tra la scrittura dell'evento e quella di coda.json)
+        for ev in self._eventi:
+            if ev.tipo == "consegna":
+                self._consegne[ev.dati["id"]] = Consegna(**ev.dati)
+            elif ev.tipo == "file":
+                self._file[ev.dati["id"]] = FileCoda(**ev.dati)
 
-    def _salva(self) -> None:
+    def _scrivi_coda(self, consegne: dict, file: dict) -> None:
         dati = {
-            "consegne": [c.to_dict() for c in self._consegne.values()],
-            "file": [f.to_dict() for f in self._file.values()],
+            "consegne": [c.to_dict() for c in consegne.values()],
+            "file": [f.to_dict() for f in file.values()],
         }
         fd, tmp = tempfile.mkstemp(prefix=".coda-", suffix=".tmp", dir=self._cartella)
         try:
@@ -135,27 +166,41 @@ class Coda:
             Path(tmp).unlink(missing_ok=True)
             raise
 
-    def _emetti(self, tipo: str, dati: dict) -> None:
-        """Da chiamare con il lock preso: salva, scrive l'evento su disco (fsync), poi notifica."""
-        self._salva()
-        evento = Evento(len(self._eventi) + 1, tipo, dati, _ora())
+    def _aggiungi_evento(self, evento: Evento) -> None:
         with open(self._eventi_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(evento.to_dict(), ensure_ascii=False) + "\n")
             f.flush()
             os.fsync(f.fileno())
+
+    def _conferma(self, tipo: str, dati: dict, consegne: dict, file: dict) -> None:
+        """Con il lock preso: scrive l'evento (fsync) e coda.json; solo dopo aggiorna la memoria e
+        notifica. Se la scrittura fallisce la memoria resta com'era e nessuno viene notificato."""
+        evento = Evento(len(self._eventi) + 1, tipo, dati, _ora())
+        dimensione = self._eventi_path.stat().st_size if self._eventi_path.exists() else 0
+        try:
+            self._aggiungi_evento(evento)
+            self._scrivi_coda(consegne, file)
+        except BaseException:
+            try:  # toglie l'evento scritto a meta' o senza coda.json
+                if self._eventi_path.exists():
+                    with open(self._eventi_path, "r+b") as f:
+                        f.truncate(dimensione)
+            except OSError:
+                pass
+            raise
+        self._consegne, self._file = consegne, file
         self._eventi.append(evento)
         for cb in list(self._iscritti.values()):
             try:
                 cb(evento)
             except Exception:
-                pass  # un iscritto che fallisce non deve fermare la coda
+                log.exception("iscritto della coda fallito")
 
     # --- operazioni ---
     def nuova_consegna(self, nome: str, operatore: str) -> Consegna:
         with self._lock:
             k = Consegna(_nuovo_id(), nome, operatore, _ora())
-            self._consegne[k.id] = k
-            self._emetti("consegna", k.to_dict())
+            self._conferma("consegna", k.to_dict(), {**self._consegne, k.id: k}, self._file)
             return Consegna(**k.to_dict())
 
     def aggiungi_file(self, consegna: str, nome: str, responsabile: str) -> FileCoda:
@@ -164,14 +209,13 @@ class Coda:
                 raise KeyError(consegna)
             ora = _ora()
             f = FileCoda(_nuovo_id(), consegna, nome, responsabile, "in_arrivo", None, "", [], ora, ora, False)
-            self._file[f.id] = f
-            self._emetti("file", f.to_dict())
+            self._conferma("file", f.to_dict(), self._consegne, {**self._file, f.id: f})
             return self._copia(f)
 
     def passa(self, file_id: str, stato: Stato, *, voce: Voce | None = None, motivo: str = "",
               problemi: list[str] | None = None, miniatura: bool | None = None) -> FileCoda:
         with self._lock:
-            f = self._file[file_id]
+            f = self._copia(self._file[file_id])
             if stato not in _TRANSIZIONI[f.stato]:
                 raise TransizioneNonValida(f"da {f.stato} a {stato} non è ammesso")
             if f.stato == "da_gestire" and f.voce != "errore_tecnico":
@@ -188,7 +232,7 @@ class Coda:
             if miniatura is not None:
                 f.miniatura = miniatura
             f.aggiornato = _ora()
-            self._emetti("file", f.to_dict())
+            self._conferma("file", f.to_dict(), self._consegne, {**self._file, f.id: f})
             return self._copia(f)
 
     @staticmethod
@@ -221,6 +265,13 @@ class Coda:
             return [e for e in self._eventi if e.id > evento_id]
 
     def iscrivi(self, cb: Callable[[Evento], None]) -> Callable[[], None]:
+        """Registra `cb`; restituisce la funzione per disiscriversi.
+
+        Contratto: `cb` gira dentro il lock della coda, dal thread che ha cambiato lo stato:
+        deve essere veloce e non deve chiamare la Coda. Da asyncio usare
+        `loop.call_soon_threadsafe`. Per non perdere eventi: prima iscriversi, poi rileggere
+        con `eventi_dopo(ultimo_visto)` e scartare gli id già inviati.
+        """
         with self._lock:
             n = self._prossimo_iscritto
             self._prossimo_iscritto += 1

@@ -97,3 +97,51 @@ def test_stato_da_caso(caso_vero):
     s, v, motivo, _ = stato_da_caso({"stato": "errore", "motivazione": "file non analizzabile: x"})
     assert (s, v) == ("da_gestire", "errore_tecnico") and "non analizzabile" in motivo
     assert stato_da_caso({"stato": "boh"})[1] == "errore_tecnico"
+
+
+def test_ultima_riga_troncata(tmp_path):
+    c, f = _file(tmp_path)
+    c.passa(f.id, "in_elaborazione")
+    with open(tmp_path / "eventi.jsonl", "a", encoding="utf-8") as e:
+        e.write('{"id": 4, "tipo": "fi')
+    d = Coda(tmp_path)
+    assert d.ultimo_evento() == 3 and d.file(f.id).stato == "in_elaborazione"
+    d.passa(f.id, "pronto")
+    assert Coda(tmp_path).ultimo_evento() == 4
+
+
+def test_riga_corrotta_nel_mezzo(tmp_path):
+    from lucy.pagina.coda import ErroreCoda
+
+    c, f = _file(tmp_path)
+    c.passa(f.id, "in_elaborazione")
+    righe = (tmp_path / "eventi.jsonl").read_text().splitlines()
+    righe[1] = "{rotta"
+    (tmp_path / "eventi.jsonl").write_text("\n".join(righe) + "\n")
+    with pytest.raises(ErroreCoda):
+        Coda(tmp_path)
+
+
+def test_evento_senza_coda_json_si_recupera(tmp_path):
+    c, f = _file(tmp_path)
+    (tmp_path / "coda.json").write_text("{rotto")
+    d = Coda(tmp_path)
+    assert d.file(f.id) == c.file(f.id) and len(d.consegne()) == 1
+
+
+@pytest.mark.parametrize("guasto", ["_scrivi_coda", "_aggiungi_evento"])
+def test_scrittura_fallita_non_cambia_nulla(tmp_path, monkeypatch, guasto):
+    c, f = _file(tmp_path)
+    visti = []
+    c.iscrivi(visti.append)
+    prima, ultimo = c.file(f.id), c.ultimo_evento()
+    monkeypatch.setattr(c, guasto, lambda *a, **k: (_ for _ in ()).throw(OSError("disco pieno")))
+    with pytest.raises(OSError):
+        c.passa(f.id, "in_elaborazione")
+    with pytest.raises(OSError):
+        c.aggiungi_file(f.consegna, "b.pdf", "op1")
+    assert c.file(f.id) == prima and len(c.elenco()) == 1
+    assert c.ultimo_evento() == ultimo and visti == []
+    monkeypatch.undo()
+    assert Coda(tmp_path).ultimo_evento() == ultimo
+    assert c.passa(f.id, "in_elaborazione").stato == "in_elaborazione" and len(visti) == 1

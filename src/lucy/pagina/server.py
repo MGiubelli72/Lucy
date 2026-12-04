@@ -41,8 +41,7 @@ PING_SECONDI = 15
 MAX_FILE_CARICATI = 10_000
 MOTIVO_NON_RIUSCITO = "caricamento non riuscito"
 MOTIVO_NOME = "nome di file non ammesso"
-MARGINE_PER_FILE = 4 * 1024  # intestazioni multipart e campo «percorso» di ogni file
-MARGINE_FISSO = 1024 * 1024
+RISERVA_DISCO = 1024 ** 3  # 1 GiB lasciato sempre libero sul disco dei dati
 
 log = logging.getLogger(__name__)
 
@@ -53,9 +52,9 @@ class CorpoTroppoGrande(Exception):
     """Il corpo del caricamento supera il tetto complessivo."""
 
 
-def tetto_caricamento(limite_byte: int) -> int:
-    """Byte massimi del corpo di un caricamento: tutti i file al limite più le intestazioni."""
-    return MAX_FILE_CARICATI * (limite_byte + MARGINE_PER_FILE) + MARGINE_FISSO
+def spazio_libero(cartella: Path) -> int:
+    """Byte liberi sul disco di `cartella` (sostituibile nei test)."""
+    return shutil.disk_usage(cartella).free
 
 
 def _conta_byte(receive, tetto: int):
@@ -155,7 +154,8 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
     @app.get("/api/configurazione")
     def configurazione():
         return {"nome_soluzione": imp.nome_soluzione, "nome_assistente": imp.nome_assistente,
-                "operatori": [o.to_dict() for o in imp.operatori], "limite_mb": imp.limite_mb}
+                "operatori": [o.to_dict() for o in imp.operatori], "limite_mb": imp.limite_mb,
+                "limite_totale_mb": imp.limite_totale_mb}
 
     @app.post("/api/operatore")
     async def scegli_operatore(request: Request):
@@ -188,16 +188,22 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
     async def carica(request: Request):
         op = chi(request)
         limite = imp.limite_mb * 1024 * 1024
-        tetto = tetto_caricamento(limite)
-        troppo = ErroreApi(413, f"caricamento troppo grande: al massimo {MAX_FILE_CARICATI} file "
-                                f"da {imp.limite_mb} MB ciascuno")
+        tetto = imp.limite_totale_mb * 1024 * 1024  # il disco che un solo caricamento può occupare
+        troppo = ErroreApi(413, f"il caricamento supera il limite complessivo di {imp.limite_totale_mb} MB: "
+                                "dividilo in più volte")
         dichiarato = request.headers.get("content-length")
         if dichiarato is not None:
             try:
-                if int(dichiarato) > tetto:
-                    raise troppo
+                dimensione = int(dichiarato)
             except ValueError:
                 raise ErroreApi(400, "Content-Length non valido") from None
+            if dimensione > tetto:
+                raise troppo
+        else:
+            dimensione = tetto  # senza dimensione dichiarata si conta il caso peggiore
+        if dimensione > spazio_libero(dati) - RISERVA_DISCO:
+            raise ErroreApi(507, "spazio su disco insufficiente per questo caricamento: "
+                                 "libera spazio o dividilo in più volte")
         request = Request(request.scope, receive=_conta_byte(request.receive, tetto))
         try:
             return await _carica(request, op, limite)

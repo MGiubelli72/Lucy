@@ -29,6 +29,7 @@ class Impostazioni:
     host: str = "127.0.0.1"
     porta: int = 8100
     limite_mb: int = 500
+    limite_totale_mb: int = 2000
     operatori: list[Operatore] = field(default_factory=_operatori_predefiniti)
     nome_soluzione: str = "Graphic AI"
     nome_assistente: str = "Lucy"
@@ -49,6 +50,8 @@ class Impostazioni:
             kw["porta"] = _intero("LUCY_PORTA", v)
         if v := os.environ.get("LUCY_LIMITE_MB"):
             kw["limite_mb"] = _intero("LUCY_LIMITE_MB", v)
+        if v := os.environ.get("LUCY_LIMITE_TOTALE_MB"):
+            kw["limite_totale_mb"] = _intero("LUCY_LIMITE_TOTALE_MB", v)
         if v := os.environ.get("LUCY_OPERATORI"):
             kw["operatori"] = _leggi_operatori(Path(v))
         if v := os.environ.get("LUCY_HOST_AMMESSI"):

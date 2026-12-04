@@ -87,7 +87,7 @@ def test_configurazione(client):
     assert d["nome_soluzione"] == "Graphic AI" and d["nome_assistente"] == "Lucy"
     assert d["operatori"] == [{"id": "op1", "nome": "Operatore 1", "sigla": "O1"},
                               {"id": "op2", "nome": "Operatore 2", "sigla": "O2"}]
-    assert d["limite_mb"] == 1
+    assert d["limite_mb"] == 1 and d["limite_totale_mb"] == 2000
 
 
 def test_senza_operatore_401(client):
@@ -119,19 +119,22 @@ def test_impostazioni_da_ambiente(monkeypatch, tmp_path):
     monkeypatch.setenv("LUCY_DATI", str(tmp_path / "d"))
     monkeypatch.setenv("LUCY_PORTA", "8200")
     monkeypatch.setenv("LUCY_LIMITE_MB", "20")
+    monkeypatch.setenv("LUCY_LIMITE_TOTALE_MB", "4000")
     monkeypatch.setenv("LUCY_OPERATORI", str(ops))
     monkeypatch.setenv("LUCY_HOST_AMMESSI", "pgx1.local, 192.168.1.5")
     i = Impostazioni.da_ambiente()
     assert i.dati == tmp_path / "d" and i.porta == 8200 and i.limite_mb == 20
+    assert i.limite_totale_mb == 4000
     assert i.operatori == [Operatore("m", "Marco", "MG")]
     assert i.host_ammessi == ["pgx1.local", "192.168.1.5"]
 
 
 def test_impostazioni_predefinite(monkeypatch):
-    for v in ("LUCY_DATI", "LUCY_PORTA", "LUCY_LIMITE_MB", "LUCY_OPERATORI", "LUCY_HOST_AMMESSI"):
+    for v in ("LUCY_DATI", "LUCY_PORTA", "LUCY_LIMITE_MB", "LUCY_LIMITE_TOTALE_MB", "LUCY_OPERATORI", "LUCY_HOST_AMMESSI"):
         monkeypatch.delenv(v, raising=False)
     i = Impostazioni.da_ambiente()
     assert i.dati == Path("dati-pagina") and i.host == "127.0.0.1" and i.porta == 8100 and i.limite_mb == 500
+    assert i.limite_totale_mb == 2000
     assert [o.sigla for o in i.operatori] == ["O1", "O2"] and i.host_ammessi == []
 
 
@@ -397,12 +400,13 @@ def _multipart(n: int, dimensione: int) -> tuple[bytes, str]:
     return b"".join(parti), f"multipart/form-data; boundary={confine}"
 
 
-@pytest.fixture
-def tetto_piccolo(monkeypatch):
-    import lucy.pagina.server as server
+MB = 1024 * 1024
 
-    monkeypatch.setattr(server, "MAX_FILE_CARICATI", 2)  # tetto ≈ 2 × 1 MB + margini
-    return server.tetto_caricamento(1024 * 1024)
+
+@pytest.fixture
+def tetto_piccolo(app):
+    app.state.impostazioni.limite_totale_mb = 2  # limite complessivo di 2 MB per caricamento
+    return 2 * MB
 
 
 def _nessuna_traccia(client, imp):
@@ -410,38 +414,77 @@ def _nessuna_traccia(client, imp):
     assert not list((imp.dati / "arrivi").glob("*"))
 
 
+def test_limite_totale_predefinito_413_senza_leggere_il_corpo(client, imp):
+    assert imp.limite_totale_mb == 2000
+    entra(client, "op1")
+    letto = []
+
+    def corpo():  # il server non deve chiederne nemmeno un pezzo
+        letto.append(True)
+        yield b"x"
+
+    r = client.post("/api/consegne", content=corpo(),
+                    headers={"Content-Type": "multipart/form-data; boundary=x", "Content-Length": str(2001 * MB)})
+    assert r.status_code == 413
+    assert r.json() == {"errore": "il caricamento supera il limite complessivo di 2000 MB: dividilo in più volte"}
+    assert letto == []
+    _nessuna_traccia(client, imp)
+
+
 def test_corpo_dichiarato_troppo_grande_413(client, imp, tetto_piccolo):
     entra(client, "op1")
-    corpo, tipo = _multipart(4, 900 * 1024)
+    corpo, tipo = _multipart(3, 900 * 1024)
     assert len(corpo) > tetto_piccolo
     r = client.post("/api/consegne", content=corpo, headers={"Content-Type": tipo})
-    assert r.status_code == 413 and r.json()["errore"]
+    assert r.status_code == 413 and "2 MB" in r.json()["errore"]
     _nessuna_traccia(client, imp)
 
 
 def test_corpo_senza_content_length_troppo_grande_413(client, imp, tetto_piccolo):
     entra(client, "op1")
-    corpo, tipo = _multipart(4, 900 * 1024)
+    corpo, tipo = _multipart(3, 900 * 1024)
 
     def a_pezzi():  # trasferimento a blocchi: nessun Content-Length
         for i in range(0, len(corpo), 64 * 1024):
             yield corpo[i:i + 64 * 1024]
 
     r = client.post("/api/consegne", content=a_pezzi(), headers={"Content-Type": tipo})
-    assert r.status_code == 413 and r.json()["errore"]
+    assert r.status_code == 413 and "2 MB" in r.json()["errore"]
     _nessuna_traccia(client, imp)
 
 
 def test_content_length_falso_413(client, imp, tetto_piccolo):
     entra(client, "op1")
-    corpo, tipo = _multipart(4, 900 * 1024)
+    corpo, tipo = _multipart(3, 900 * 1024)
     r = client.post("/api/consegne", content=corpo, headers={"Content-Type": tipo, "Content-Length": "1000"})
-    assert r.status_code == 413 and r.json()["errore"]
+    assert r.status_code == 413 and "2 MB" in r.json()["errore"]
     _nessuna_traccia(client, imp)
 
 
-def test_sotto_il_tetto_si_carica(client, tetto_piccolo):
+def test_sotto_il_limite_totale_si_carica(client, tetto_piccolo):
     entra(client, "op1")
     corpo, tipo = _multipart(2, 900 * 1024)
+    assert len(corpo) < tetto_piccolo
     r = client.post("/api/consegne", content=corpo, headers={"Content-Type": tipo})
     assert r.status_code == 201 and len(r.json()["accettati"]) == 2
+
+
+def test_disco_pieno_507(client, imp, monkeypatch):
+    import lucy.pagina.server as server
+
+    monkeypatch.setattr(server, "spazio_libero", lambda cartella: server.RISERVA_DISCO + 100 * 1024)
+    entra(client, "op1")
+    corpo, tipo = _multipart(1, 200 * 1024)  # più dei 100 KiB liberi oltre la riserva
+    r = client.post("/api/consegne", content=corpo, headers={"Content-Type": tipo})
+    assert r.status_code == 507 and r.json()["errore"].startswith("spazio su disco insufficiente")
+
+    def a_pezzi():  # senza Content-Length conta il caso peggiore: il limite complessivo
+        yield _multipart(1, 10 * 1024)[0]
+
+    r = client.post("/api/consegne", content=a_pezzi(), headers={"Content-Type": tipo})
+    assert r.status_code == 507
+    _nessuna_traccia(client, imp)
+    # con spazio sufficiente lo stesso caricamento piccolo passa
+    monkeypatch.setattr(server, "spazio_libero", lambda cartella: server.RISERVA_DISCO + 3000 * MB)
+    r = client.post("/api/consegne", content=corpo, headers={"Content-Type": tipo})
+    assert r.status_code == 201

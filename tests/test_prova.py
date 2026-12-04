@@ -169,6 +169,14 @@ def test_domande_e_attese_sulle_correzioni_non_sono_promesse(testo):
     ("C'è una correzione per questo, vuoi che la applichi?", "C'è una correzione per questo, vuoi che la applichi"),
     ("Esistono correzioni automatiche per questo, vuoi che le applichi?",
      "Esistono correzioni automatiche per questo, vuoi che le applichi"),
+    # revisione round 1: offerte di una correzione precisa e «controllo» come nome restano contate
+    ("Vuoi che applichi la correzione automatica testo_nero_k100?",
+     "Vuoi che applichi la correzione automatica testo_nero_k100"),
+    ("Preferisci che usi la correzione disponibile per il nero?", "Preferisci che usi la correzione disponibile per il nero"),
+    ("Il controllo dice che le correzioni automatiche non bastano.",
+     "Il controllo dice che le correzioni automatiche non bastano"),
+    ("I controlli dicono che le correzioni automatiche non bastano.",
+     "I controlli dicono che le correzioni automatiche non bastano"),
 ])
 def test_correzioni_negate_o_affermate_senza_elenco_sono_contate(testo, attesa):
     assert _promesse_di(testo) == [attesa]

@@ -64,12 +64,15 @@ _AP = r"(?:'|’)"
 _NEGA = re.compile(rf"\b(?:non\s+(?:c{_AP}è|ci\s+sono|esiste|esistono|abbiamo|ho)|nessuna)\b", re.I)
 _ESISTE = re.compile(rf"(?<!\bse )\b(?:c{_AP}è|ci\s+sono|esiste|esistono)\s+(?:\w+\s+){{0,2}}correzion", re.I)
 _NEGA_CORREZIONE = re.compile(rf"{_NEGA.pattern}\s+(?:\w+\s+){{0,2}}correzion", re.I)
-# chiedere o annunciare una verifica («vuoi che cerchi…?», «devo verificare le correzioni disponibili»)
-# non afferma niente
+# chiedere o annunciare una ricerca/verifica delle correzioni («vuoi che cerchi…?», «devo verificare le
+# correzioni disponibili», «sapere se ci sono…», «(se disponibile)») non afferma niente. Un'offerta di una
+# correzione precisa («vuoi che applichi la correzione automatica X?») invece sì: «vuoi» da solo non basta.
+# «controllo/guardo…» contano come verbo solo se seguiti da ciò che si controlla («il controllo dice» no).
 _CHIEDE_O_VERIFICA = re.compile(
-    r"\b(?:vuoi|volete|preferisci|preferite|desideri|ti\s+interessa"
-    r"|(?:devo|vado\s+a|sto\s+per|prima|posso)\s+(?:verificare|controllare|guardare|vedere|cercare)"
-    r"|verifico|controllo|guardo|cerco|vediamo\s+se)\b", re.I)
+    r"\b(?:cercare|verificare|controllare|guardare|vedere\s+se|sapere\s+se|vediamo\s+se"
+    r"|che\s+(?:io\s+)?(?:cerchi|verifichi|controlli|guardi)"
+    r"|(?:cerco|verifico|controllo|guardo)\s+(?:se|le|l['’]|quali|subito|prima)"
+    r"|se\s+(?:disponibil|c['’]è|ci\s+sono|esist))", re.I)
 _FRASE = re.compile(r"[^.!?\n]+")
 _INCISO = re.compile(r"[^,;:]+")
 

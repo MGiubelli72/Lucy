@@ -181,6 +181,13 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
     def io(request: Request):
         return {"operatore": chi(request).to_dict()}
 
+    @app.delete("/api/io")
+    def esci():
+        """Esci: cancella il cookie dell'operatore (in futuro: fine della sessione di accesso)."""
+        r = JSONResponse({"ok": True})
+        r.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
+        return r
+
     # --- coda ---
     @app.get("/api/coda")
     def stato_coda(request: Request):
@@ -348,6 +355,10 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
             request.app.state.lavori.accoda(file_id)
         except TransizioneNonValida:
             raise ErroreApi(409, "si può riprovare solo un file in Errore tecnico") from None
+        except Exception as e:
+            log.exception("analisi di %s non avviata", file_id)
+            _errore_tecnico(coda, file_id, f"analisi non avviata: {e}")
+            raise ErroreApi(500, "analisi non avviata") from None
         return {"file": coda.file(file_id).to_dict()}
 
     @app.get("/api/file/{file_id}/miniatura")
@@ -450,6 +461,10 @@ async def _flusso(coda: Coda, ultimo: int, durata: float | None):
     fine = None if durata is None else time.monotonic() + durata
     disiscrivi = await run_in_threadpool(coda.iscrivi, ricevi)
     try:
+        if ultimo > await run_in_threadpool(coda.ultimo_evento):
+            # il browser ha visto più eventi di quelli che il server conosce (dati azzerati o altra cartella)
+            yield {"event": "riparti", "data": "{}"}
+            return
         for ev in await run_in_threadpool(coda.eventi_dopo, ultimo):
             yield _evento_sse(ev)
             ultimo = ev.id

@@ -488,3 +488,53 @@ def test_disco_pieno_507(client, imp, monkeypatch):
     monkeypatch.setattr(server, "spazio_libero", lambda cartella: server.RISERVA_DISCO + 3000 * MB)
     r = client.post("/api/consegne", content=corpo, headers={"Content-Type": tipo})
     assert r.status_code == 201
+
+
+# --- ondata di correzioni dopo la revisione finale --------------------------------------
+
+def test_esci_cancella_il_cookie(client):
+    entra(client, "op1")
+    assert client.get("/api/io").status_code == 200
+    r = client.delete("/api/io")
+    assert r.status_code == 200
+    assert "operatore=" in r.headers["set-cookie"].lower() and "max-age=0" in r.headers["set-cookie"].lower()
+    assert client.get("/api/io").status_code == 401
+
+
+def test_esci_controlla_host_e_origin(client):
+    entra(client, "op1")
+    r = client.delete("/api/io", headers={"Origin": "http://evil.example"})
+    assert r.status_code == 403
+    assert client.get("/api/io").status_code == 200  # il cookie è ancora valido
+    r = client.delete("/api/io", headers={"Host": "evil.example"})
+    assert r.status_code == 403
+
+
+def test_riprova_con_invio_fallito_errore_tecnico_e_500(client, app, pdf_buono):
+    entra(client, "op1")
+    d = carica(client, ("rotto.pdf", b"%PDF-1.7 rotto")).json()
+    rotto = d["accettati"][0]
+    aspetta_stato(client, rotto["id"], "da_gestire")
+
+    def accoda_rotto(file_id):
+        app.state.coda.passa(file_id, "in_elaborazione")
+        raise RuntimeError("motore non disponibile")
+
+    app.state.lavori.accoda = accoda_rotto
+    r = client.post(f"/api/file/{rotto['id']}/riprova")
+    assert r.status_code == 500 and r.json() == {"errore": "analisi non avviata"}
+    f = next(x for x in client.get("/api/coda").json()["file"] if x["id"] == rotto["id"])
+    assert f["stato"] == "da_gestire" and f["voce"] == "errore_tecnico" and "analisi non avviata" in f["motivo"]
+
+
+def test_eventi_last_event_id_troppo_alto_riparti(client, pdf_buono):
+    entra(client, "op1")
+    carica(client, ("buono.pdf", pdf_buono))
+    ultimo = client.get("/api/coda").json()["ultimo_evento"]
+    with client.stream("GET", "/api/eventi", headers={"Last-Event-ID": str(ultimo + 50)}) as r:
+        assert r.status_code == 200
+        corpo = "".join(r.iter_text())
+    assert "event: riparti" in corpo and "event: coda" not in corpo
+    # un id uguale all'ultimo non è un riavvio: nessun «riparti»
+    eventi = leggi_eventi(client, 1, headers={"Last-Event-ID": str(ultimo - 1)})
+    assert [int(e["id"]) for e in eventi] == [ultimo]

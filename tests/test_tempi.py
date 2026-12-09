@@ -5,7 +5,7 @@ import json
 import time
 
 import pytest
-from pydantic_ai.messages import ToolReturnPart, UserPromptPart
+from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, ToolReturnPart, UserPromptPart
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
 from lucy.agente import (Apertura, Bloccato, Chiamata, DaVerificare, Fermato, Fine, Lucy, Rifatto, Risultato, Testo)
@@ -22,6 +22,14 @@ RIFACIMENTO = "[controllo automatico]"
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
+
+
+def _domanda_e_risposta(storia) -> tuple[str, str]:
+    """Le ultime due voci della storia: la domanda dell'operatore e il testo dell'harness, senza strumenti."""
+    domanda, risposta = storia[-2:]
+    assert isinstance(domanda, ModelRequest) and [type(p) for p in domanda.parts] == [UserPromptPart]
+    assert isinstance(risposta, ModelResponse) and [type(p) for p in risposta.parts] == [TextPart]
+    return domanda.parts[0].content, risposta.parts[0].content
 
 
 def _ultimo(messages):
@@ -88,7 +96,7 @@ async def test_passo_bloccato(strumenti):
     assert [type(e) for e in ev] == [Apertura, Chiamata, Risultato, Bloccato, Testo, Fine]
     assert ev[3].secondi == 0.2
     assert ev[4] == Testo(BLOCCATA)
-    assert ev[-1].storia == []
+    assert _domanda_e_risposta(ev[-1].storia) == ("che file ci sono?", BLOCCATA)
 
 
 async def test_passo_bloccato_senza_guardiano(strumenti):
@@ -129,7 +137,8 @@ async def test_ferma(strumenti):
     assert [type(e) for e in ev] == [Apertura, Chiamata, Fermato, Testo, Fine]
     assert ev[2] == Fermato([])
     assert ev[3].delta.startswith("Mi sono fermata.")
-    assert ev[-1].storia == storia_ingresso
+    assert ev[-1].storia[:len(storia_ingresso)] == storia_ingresso
+    assert _domanda_e_risposta(ev[-1].storia) == ("che file ci sono?", ev[3].delta)
 
 
 async def test_ferma_con_file_controllati(strumenti, fascicolo):
@@ -253,3 +262,62 @@ async def test_strumenti_frequenti_non_bloccano(strumenti):
     assert not any(isinstance(e, Bloccato) for e in ev)
     assert sum(isinstance(e, Chiamata) for e in ev) == chiamate
     assert ev[-2] == Testo("Fatto.") and isinstance(ev[-1], Fine)
+
+
+# --- dopo Fermato/Bloccato la storia contiene la domanda (I2) ---------------------------------
+
+def _testi_visti(visti: list):
+    """Modello che risponde «Ok.» e si annota i testi (domande e risposte) della storia che riceve."""
+
+    async def stream(messages, info):
+        visti.append([p.content for m in messages for p in m.parts if isinstance(p, (UserPromptPart, TextPart))])
+        yield "Ok."
+
+    return FunctionModel(stream_function=stream)
+
+
+@pytest.mark.parametrize("guardiano", [True, False])
+async def test_dopo_bloccato_il_turno_dopo_ha_la_domanda(strumenti, guardiano):
+    lucy = Lucy(strumenti, modello_che_chiama("elenca_file", {}, _resta_fermo), guardiano=guardiano,
+                passo_massimo_s=0.2)
+    storia = [e async for e in lucy.rispondi("che file ci sono?")][-1].storia
+    visti: list = []
+    dopo = [e async for e in Lucy(strumenti, _testi_visti(visti), guardiano=guardiano).rispondi("riprova", storia)]
+    assert [type(e) for e in dopo] == [Apertura, Testo, Fine] and dopo[1] == Testo("Ok.")
+    assert visti[0] == ["che file ci sono?", BLOCCATA, "riprova"]
+
+
+@pytest.mark.parametrize("guardiano", [True, False])
+async def test_dopo_fermato_il_turno_dopo_ha_la_domanda(strumenti, guardiano):
+    ferma = asyncio.Event()
+    lucy = Lucy(strumenti, modello_che_chiama("elenca_file", {}, _resta_fermo), guardiano=guardiano)
+    ev = []
+    async for e in lucy.rispondi("che file ci sono?", ferma=ferma):
+        ev.append(e)
+        if isinstance(e, Risultato):
+            ferma.set()
+    assert isinstance(ev[-3], Fermato)
+    visti: list = []
+    dopo = [e async for e in Lucy(strumenti, _testi_visti(visti), guardiano=guardiano)
+            .rispondi("riprova", ev[-1].storia)]
+    assert [type(e) for e in dopo] == [Apertura, Testo, Fine] and dopo[1] == Testo("Ok.")
+    assert visti[0] == ["che file ci sono?", ev[-2].delta, "riprova"]
+
+
+async def test_il_testo_dell_harness_non_diventa_un_fatto(strumenti, fascicolo):
+    """Dopo «Mi sono fermata. Ho già controllato: P04.pdf.» il guardiano del turno dopo non accetta il numero
+    del file come fatto: i testi dell'harness stanno in una ModelResponse, non tra le parole dell'operatore."""
+    pagina(fascicolo.radice / "originali" / "P04.pdf", (W, H))
+    ferma = asyncio.Event()
+    argomenti = {"file": "P04.pdf", "profilo": "grande_formato", "larghezza_mm": W, "altezza_mm": H}
+    ev = []
+    async for e in Lucy(strumenti, modello_che_chiama("analizza", argomenti, _resta_fermo)) \
+            .rispondi("controlla il file", ferma=ferma):
+        ev.append(e)
+        if isinstance(e, Risultato):
+            ferma.set()
+    storia = ev[-1].storia
+    assert ev[-2] == Testo("Mi sono fermata. Ho già controllato: P04.pdf.")
+    dopo = [e async for e in Lucy(strumenti, FunctionModel(stream_function=lambda m, i: _risponde("Sono 4 file.")))
+            .rispondi("e allora?", storia)]
+    assert any(isinstance(e, Rifatto) and any("4" in m for m in e.motivi) for e in dopo)

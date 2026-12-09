@@ -23,9 +23,9 @@ from pathlib import Path
 import pydantic_ai
 from pydantic_ai import Agent, AgentRunResultEvent, Tool
 from pydantic_ai.exceptions import AgentRunError, ModelAPIError
-from pydantic_ai.messages import (FunctionToolCallEvent, FunctionToolResultEvent, ModelMessage, PartDeltaEvent,
-                                  PartStartEvent, TextPart, TextPartDelta, ToolCallPart, ToolReturnPart,
-                                  UserPromptPart)
+from pydantic_ai.messages import (FunctionToolCallEvent, FunctionToolResultEvent, ModelMessage, ModelRequest,
+                                  ModelResponse, PartDeltaEvent, PartStartEvent, TextPart, TextPartDelta,
+                                  ToolCallPart, ToolReturnPart, UserPromptPart)
 from pydantic_ai.models import Model
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
@@ -350,8 +350,9 @@ class Lucy:
         """Gli eventi della risposta, a partire dall'Apertura (prima di chiamare il modello). Con il guardiano
         acceso il testo è trattenuto e, approvato, emesso come un solo Testo subito prima di Fine; Chiamata,
         Risultato e Immagine passano subito. `ferma` (impostato dall'operatore) o un passo bloccato chiudono
-        il turno con Fermato/Bloccato, il loro Testo e Fine con la storia d'ingresso; se capita durante il
-        rifacimento resta la prima risposta, da verificare. Non c'è un tetto sulla durata del turno."""
+        il turno con Fermato/Bloccato, il loro Testo e Fine con la storia d'ingresso più la domanda e quel testo;
+        se capita durante il rifacimento resta la prima risposta, da verificare. Non c'è un tetto sulla durata
+        del turno."""
         t0 = time.monotonic()
         prima: float | None = None
         n, self._turni = self._turni, self._turni + 1
@@ -368,10 +369,14 @@ class Lucy:
             return Fine(storia_finale, prima, round(time.monotonic() - t0, 3), secondi_apertura)
 
         def interruzione(i: _Interrotto) -> list[Evento]:
-            """Fermato/Bloccato, il suo testo e Fine: il turno interrotto non entra nella storia."""
-            if i.fermato:
-                return [Fermato(list(controllati)), Testo(messaggio_fermata(controllati)), fine(list(storia or []))]
-            return [Bloccato(i.secondi), Testo(BLOCCATA), fine(list(storia or []))]
+            """Fermato/Bloccato, il suo testo e Fine. Nella storia entrano la domanda dell'operatore e il testo
+            dell'harness, senza le chiamate a strumenti del giro interrotto (la storia resta valida per il turno
+            dopo); il testo dell'harness sta in una ModelResponse, quindi non diventa un fatto del guardiano."""
+            evento = Fermato(list(controllati)) if i.fermato else Bloccato(i.secondi)
+            testo = messaggio_fermata(controllati) if i.fermato else BLOCCATA
+            storia_finale = [*(storia or []), ModelRequest(parts=[UserPromptPart(messaggio)]),
+                             ModelResponse(parts=[TextPart(testo)])]
+            return [evento, Testo(testo), fine(storia_finale)]
 
         if not self.guardiano:
             async for e in self._corsa(messaggio, storia, segna, ferma, controllati):

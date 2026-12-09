@@ -24,6 +24,7 @@ from preflight.pdf.backend import AnalysisError
 from preflight.recipe import Recipe, load_recipe, parametri_richiesti
 
 from lucy import immagini
+from lucy.correzioni import TabellaCorrezioni, verifica
 from lucy.fascicolo import Fascicolo, NomeNonValido
 from lucy.immagini import ImmagineError
 from lucy.riassunto import riassunto_caso, voci_problemi
@@ -79,6 +80,8 @@ class Strumenti:
     def __init__(self, fascicolo: Fascicolo, ricette: Path):
         self.fascicolo = fascicolo
         self.ricette = Path(ricette)
+        self.tabella = TabellaCorrezioni.carica()
+        verifica(self.tabella, {a.name for a in tutte_le_azioni()})
 
     # --- interni -------------------------------------------------------------------------
 
@@ -193,7 +196,7 @@ class Strumenti:
             parametri["formato_finito_mm"] = {"larghezza": larghezza_mm, "altezza": altezza_mm}
         caso = run_job(percorso, ricetta, parametri, channel="lucy").to_dict()
         self.fascicolo.salva_caso(file, caso)
-        return riassunto_caso(caso)
+        return riassunto_caso(caso, tabella=self.tabella)
 
     @_strumento
     def elenca_correzioni(self) -> dict:

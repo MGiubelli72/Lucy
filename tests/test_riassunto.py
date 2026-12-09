@@ -5,6 +5,7 @@ from conftest import H, RICETTE, W
 from preflight.engine import run_job
 from preflight.recipe import load_recipe
 
+from lucy.correzioni import TabellaCorrezioni
 from lucy.riassunto import riassunto_caso
 
 
@@ -44,3 +45,19 @@ def test_avvisi_motore_separati():
             "passi": [], "avvisi": ["PDF riparato"]}
     r = riassunto_caso(caso)
     assert r["avvisi_motore"] == ["PDF riparato"] and r["problemi"] == []
+
+
+def test_riassunto_ha_correzioni_per_problema(fascicolo):
+    caso = _analizza(fascicolo, "senza_abbondanza.pdf")
+    r = riassunto_caso(caso)
+    assert r["problemi"] and all(p["correzioni"] == "non classificato" for p in r["problemi"])
+
+
+def test_riassunto_correzioni_dalla_tabella(fascicolo, tmp_path):
+    caso = _analizza(fascicolo, "senza_abbondanza.pdf")
+    t = tmp_path / "t.json"
+    t.write_text(json.dumps({"approvata": True, "problemi": {"abbondanza.bleedbox_insufficiente": [],
+                                                              "abbondanza.contenuto_mancante": [],
+                                                              "abbondanza.formato_non_definito": []}}))
+    r = riassunto_caso(caso, tabella=TabellaCorrezioni.carica(t))
+    assert r["problemi"] and all(p["correzioni"] == "nessuna correzione automatica" for p in r["problemi"])

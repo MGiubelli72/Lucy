@@ -165,3 +165,33 @@ async def test_guardiano_spento(strumenti):
     assert not any(isinstance(e, (Rifatto, DaVerificare)) for e in ev)
     assert _testi(ev) == [Testo("Ci sono "), Testo("4 file.")]
     assert isinstance(ev[-1], Fine) and ev[-1].secondi_prima_parola is not None
+
+
+async def test_nome_del_fascicolo_e_operatore_sono_fatti(tmp_path, ricette):
+    from lucy.fascicolo import Fascicolo
+    from lucy.strumenti import Strumenti
+
+    strumenti = Strumenti(Fascicolo(tmp_path / "Ordine 4521 del 27.11"), ricette)
+
+    async def stream(messages, info):
+        yield "Ciao Marco 2, il fascicolo aperto è Ordine 4521 del 27.11."
+
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), "Marco 2"), "che fascicolo è?")
+    assert not any(isinstance(e, (Rifatto, DaVerificare)) for e in ev)
+    assert _testi(ev) == [Testo("Ciao Marco 2, il fascicolo aperto è Ordine 4521 del 27.11.")]
+
+
+async def test_numero_del_commento_di_versione_non_e_un_fatto(strumenti):
+    import re
+
+    from lucy.agente import PERSONA
+    from lucy.controlli import numeri
+
+    assert "6" in numeri(PERSONA)  # c'è, ma solo nel commento <!-- versione: 6 -->
+    assert "6" not in numeri(re.sub(r"<!--.*?-->", "", PERSONA, flags=re.S))
+
+    async def stream(messages, info):
+        yield "Ci sono 6 problemi."
+
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream)), "quanti problemi ci sono?")
+    assert any(isinstance(e, Rifatto) for e in ev)

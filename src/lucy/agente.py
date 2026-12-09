@@ -147,6 +147,7 @@ def _argomenti(part: ToolCallPart) -> dict:
 # --- guardiano --------------------------------------------------------------------------
 
 _RIFACIMENTO = "[controllo automatico]"
+_COMMENTO = re.compile(r"<!--.*?-->", re.S)
 
 
 def _motivo(r: Rilievo) -> str:
@@ -187,6 +188,9 @@ class Lucy:
         self.guardiano = guardiano
         istruzioni = (f"{PERSONA}\n\nStai parlando con {operatore}. "
                       f"Fascicolo aperto: {strumenti.fascicolo.nome}.")
+        # i numeri delle istruzioni (nome del fascicolo, dell'operatore, regole della persona) sono fatti noti
+        # al modello; i commenti HTML (es. la versione della persona) non sono regole e restano fuori
+        self._istruzioni_note = _COMMENTO.sub("", istruzioni)
         self._agente = Agent(modello, instructions=istruzioni, retries=2,
                              tools=[Tool(_strumento(strumenti, n), name=n) for n in NOMI_STRUMENTI])
 
@@ -269,7 +273,7 @@ class Lucy:
             esito["testo"] = "".join(pezzi)
 
         def motivi(testo: str) -> list[str]:
-            f = fatti(risultati, testi_operatore, extra=PERSONA)
+            f = fatti(risultati, testi_operatore, extra=self._istruzioni_note)
             return [_motivo(r) for r in controlla(testo, f, chiamate)]
 
         primo: dict = {}

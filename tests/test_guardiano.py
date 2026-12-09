@@ -87,8 +87,10 @@ async def test_rifacimento_riuscito(strumenti, fascicolo_nero_ricco):
     assert len(ev[1].contenuto["file"]) == 3
     assert ev[2].motivi and "4" in ev[2].motivi[0]
     assert ev[3] == Testo("Ci sono 3 file.")
-    assert prompt == [f"{RIFACIMENTO} La risposta conteneva cose non verificate: {'; '.join(ev[2].motivi)}. "
-                      "Verifica con gli strumenti o togli quelle affermazioni, poi rispondi di nuovo all'operatore."]
+    assert prompt == [f"{RIFACIMENTO} L'operatore non ha visto la tua risposta precedente, che conteneva cose non "
+                      f"verificate: {'; '.join(ev[2].motivi)}. Verifica con gli strumenti o togli quelle "
+                      "affermazioni, poi scrivi la risposta per l'operatore da capo, come se fosse la prima: "
+                      "niente scuse e nessun accenno a questo controllo."]
     # la storia contiene entrambi i giri: il rifacimento e le due risposte
     testi_storia = json.dumps([p.content for m in ev[-1].storia for p in m.parts if hasattr(p, "content")],
                               ensure_ascii=False, default=str)

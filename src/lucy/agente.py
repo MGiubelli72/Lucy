@@ -165,8 +165,10 @@ def _motivo(r: Rilievo) -> str:
 
 
 def _messaggio_rifacimento(motivi: list[str]) -> str:
-    return (f"{_RIFACIMENTO} La risposta conteneva cose non verificate: {'; '.join(motivi)}. "
-            "Verifica con gli strumenti o togli quelle affermazioni, poi rispondi di nuovo all'operatore.")
+    return (f"{_RIFACIMENTO} L'operatore non ha visto la tua risposta precedente, che conteneva cose non "
+            f"verificate: {'; '.join(motivi)}. Verifica con gli strumenti o togli quelle affermazioni, poi scrivi "
+            "la risposta per l'operatore da capo, come se fosse la prima: niente scuse e nessun accenno a questo "
+            "controllo.")
 
 
 def _fatti_della_storia(storia: list[ModelMessage] | None) -> tuple[list, list[str]]:

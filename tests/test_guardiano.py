@@ -7,7 +7,8 @@ from pydantic_ai.exceptions import ModelAPIError
 from pydantic_ai.messages import ToolReturnPart, UserPromptPart
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
-from lucy.agente import (Chiamata, DaVerificare, ErroreModello, Fine, Immagine, Lucy, Rifatto, Risultato, Testo)
+from lucy.agente import (Apertura, Chiamata, DaVerificare, ErroreModello, Fine, Immagine, Lucy, Rifatto, Risultato,
+                         Testo)
 from conftest import H, W
 
 pytestmark = pytest.mark.anyio
@@ -30,7 +31,10 @@ def _rifacimento(messages) -> bool:
 
 
 async def _tutti(lucy, messaggio, storia=None):
-    return [e async for e in lucy.rispondi(messaggio, storia)]
+    """Gli eventi dopo l'Apertura, che è sempre il primo (i suoi test sono in test_tempi)."""
+    ev = [e async for e in lucy.rispondi(messaggio, storia)]
+    assert isinstance(ev[0], Apertura)
+    return ev[1:]
 
 
 def _testi(ev):

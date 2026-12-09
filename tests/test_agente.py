@@ -6,8 +6,8 @@ import pytest
 from pydantic_ai.messages import ToolReturnPart, UserPromptPart
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
-from lucy.agente import (PERSONA, PERSONA_VERSIONE, Chiamata, ConfigModello, ErroreModello, Fine, Immagine, Lucy,
-                         Risultato, Testo, modello_openai)
+from lucy.agente import (PERSONA, PERSONA_VERSIONE, Apertura, Chiamata, ConfigModello, ErroreModello, Fine, Immagine,
+                         Lucy, Risultato, Testo, modello_openai)
 from lucy.strumenti import Strumenti
 
 pytestmark = pytest.mark.anyio
@@ -38,7 +38,10 @@ def modello_che_chiama(nome: str, argomenti: dict, risposta: str = "Fatto."):
 
 
 async def _tutti(lucy, messaggio, storia=None):
-    return [e async for e in lucy.rispondi(messaggio, storia)]
+    """Gli eventi dopo l'Apertura, che è sempre il primo (i suoi test sono in test_tempi)."""
+    ev = [e async for e in lucy.rispondi(messaggio, storia)]
+    assert isinstance(ev[0], Apertura)
+    return ev[1:]
 
 
 async def test_testo_in_flusso(strumenti):

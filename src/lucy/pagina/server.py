@@ -112,7 +112,8 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         shutil.rmtree(arrivi_dir, ignore_errors=True)  # resti di un caricamento interrotto
-        lavori = Lavori(coda, dati, imp.ricette, funzione=funzione_analisi)
+        lavori = Lavori(coda, dati, imp.ricette, funzione=funzione_analisi,
+                        massimo_secondi=imp.file_massimo_secondi)
         app.state.lavori = lavori
         try:
             await run_in_threadpool(lavori.riprendi)

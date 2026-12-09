@@ -47,7 +47,8 @@ async def test_testo_in_flusso(strumenti):
         yield "Marco"
 
     ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), "Marco"), "ciao")
-    assert [e for e in ev if isinstance(e, Testo)] == [Testo("Ciao "), Testo("Marco")]
+    # il guardiano trattiene i pezzi e manda il testo approvato in un solo Testo (a pezzi: test_guardiano_spento)
+    assert [e for e in ev if isinstance(e, Testo)] == [Testo("Ciao Marco")]
     assert isinstance(ev[-1], Fine) and ev[-1].storia
     assert ev[-1].secondi_prima_parola is not None and ev[-1].secondi_prima_parola >= 0
 

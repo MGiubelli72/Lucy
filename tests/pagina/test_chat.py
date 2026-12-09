@@ -73,8 +73,8 @@ async def test_risposta_in_streaming(coda, imp, op1):
         yield "Marco"
 
     ev = await tutti(conversazioni(coda, imp, stream), op1, "ciao")
-    assert [e for e in ev if e["tipo"] == "testo"] == [{"tipo": "testo", "delta": "Ciao "},
-                                                       {"tipo": "testo", "delta": "Marco"}]
+    # il guardiano trattiene il testo e lo manda, approvato, in un solo pezzo
+    assert [e for e in ev if e["tipo"] == "testo"] == [{"tipo": "testo", "delta": "Ciao Marco"}]
     assert ev[-1] == {"tipo": "fine"}
 
 
@@ -144,15 +144,23 @@ async def test_modello_spento(coda, imp, op1):
     assert not conversazioni(coda, imp, stream).occupato(op1.id)
 
 
-async def test_lock_rilasciato_se_il_flusso_si_chiude(coda, imp, op1):
+def chiama_poi_dorme(secondi):
+    """Una chiamata a elenca_file (che arriva subito al browser), poi il modello resta appeso: il testo
+    è trattenuto dal guardiano fino a fine risposta, quindi la prima cosa visibile è lo strumento."""
     async def stream(messages, info):
-        yield "uno"
-        await asyncio.sleep(10)
-        yield "due"
+        if isinstance(messages[-1].parts[-1], ToolReturnPart):
+            await asyncio.sleep(secondi)
+            yield "fine"
+        else:
+            yield {0: DeltaToolCall(name="elenca_file", json_args="{}")}
 
-    conv = conversazioni(coda, imp, stream)
+    return stream
+
+
+async def test_lock_rilasciato_se_il_flusso_si_chiude(coda, imp, op1):
+    conv = conversazioni(coda, imp, chiama_poi_dorme(10))
     gen = conv.rispondi(op1, "ciao")
-    assert (await anext(gen))["delta"] == "uno"
+    assert (await anext(gen)) == {"tipo": "strumento", "nome": "elenca_file"}
     assert conv.occupato(op1.id)
     await gen.aclose()
     assert not conv.occupato(op1.id)
@@ -302,17 +310,13 @@ class _Http:
         self.compito = asyncio.create_task(self.app(scope, self._receive, self._send))
 
     async def attendi_testo(self):
-        while b"uno" not in b"".join(self.pezzi):
+        while b"elenca_file" not in b"".join(self.pezzi):
             self.arrivato.clear()
             await asyncio.wait_for(self.arrivato.wait(), 5)
 
 
 async def test_http_seconda_richiesta_409_mentre_la_prima_scrive(app):
-    async def lenta(messages, info):
-        yield "uno"
-        await asyncio.sleep(30)
-
-    app.state.conversazioni.modello = FunctionModel(stream_function=lenta)
+    app.state.conversazioni.modello = FunctionModel(stream_function=chiama_poi_dorme(30))
     prima = _Http(app)
     await prima.avvia()
     await prima.attendi_testo()
@@ -325,11 +329,7 @@ async def test_http_seconda_richiesta_409_mentre_la_prima_scrive(app):
 
 
 async def test_http_dopo_il_distacco_del_browser_si_puo_riscrivere(app):
-    async def lenta(messages, info):
-        yield "uno"
-        await asyncio.sleep(30)
-
-    app.state.conversazioni.modello = FunctionModel(stream_function=lenta)
+    app.state.conversazioni.modello = FunctionModel(stream_function=chiama_poi_dorme(30))
     prima = _Http(app)
     await prima.avvia()
     await prima.attendi_testo()

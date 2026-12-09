@@ -1,7 +1,9 @@
 """Lucy: l'agente (Pydantic AI) con la persona e gli strumenti, che produce un flusso di eventi.
 
 La chat da terminale oggi e il server della chat domani si limitano a leggere gli eventi di
-`Lucy.rispondi`: Testo, Chiamata, Risultato, Immagine, Fine, ErroreModello.
+`Lucy.rispondi`: Testo, Chiamata, Risultato, Immagine, Fine, ErroreModello, Rifatto, DaVerificare.
+Il guardiano trattiene il testo del modello, lo controlla con `lucy.controlli` a fine corsa e, se non
+passa, rifà un giro una volta sola; solo dopo emette il testo approvato (o «da verificare»).
 Niente telemetria: né Logfire né instrument; il banner di Pydantic AI è spento.
 """
 
@@ -11,7 +13,7 @@ import functools
 import os
 import re
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -19,11 +21,13 @@ import pydantic_ai
 from pydantic_ai import Agent, AgentRunResultEvent, Tool
 from pydantic_ai.exceptions import AgentRunError, ModelAPIError
 from pydantic_ai.messages import (FunctionToolCallEvent, FunctionToolResultEvent, ModelMessage, PartDeltaEvent,
-                                  PartStartEvent, TextPart, TextPartDelta, ToolCallPart)
+                                  PartStartEvent, TextPart, TextPartDelta, ToolCallPart, ToolReturnPart,
+                                  UserPromptPart)
 from pydantic_ai.models import Model
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 
+from lucy.controlli import Rilievo, controlla, fatti
 from lucy.strumenti import NOMI_STRUMENTI, Strumenti, StrumentoError
 
 pydantic_ai.BANNER_ENABLED = False
@@ -98,7 +102,19 @@ class ErroreModello:
     messaggio: str
 
 
-Evento = Testo | Chiamata | Risultato | Immagine | Fine | ErroreModello
+@dataclass(frozen=True)
+class Rifatto:
+    """Il guardiano ha mandato indietro la prima risposta: segue il secondo giro."""
+    motivi: list[str]
+
+
+@dataclass(frozen=True)
+class DaVerificare:
+    """Anche la seconda risposta non passa il guardiano: il Testo che segue va verificato."""
+    motivi: list[str]
+
+
+Evento = Testo | Chiamata | Risultato | Immagine | Fine | ErroreModello | Rifatto | DaVerificare
 
 
 # --- agente ------------------------------------------------------------------------------
@@ -128,10 +144,47 @@ def _argomenti(part: ToolCallPart) -> dict:
         return {"argomenti_non_leggibili": str(part.args)}
 
 
+# --- guardiano --------------------------------------------------------------------------
+
+_RIFACIMENTO = "[controllo automatico]"
+
+
+def _motivo(r: Rilievo) -> str:
+    return {"numero": f"il numero {r.dettaglio} non viene da nessuno strumento né dall'operatore",
+            "file": f"il file {r.dettaglio} non risulta nel fascicolo",
+            "correzione": f"«{r.dettaglio}» parla di correzioni senza averle guardate con elenca_correzioni",
+            "strumento_descritto": f"«{r.dettaglio}» descrive uno strumento invece di chiamarlo",
+            }.get(r.tipo, f"{r.tipo}: {r.dettaglio}")
+
+
+def _messaggio_rifacimento(motivi: list[str]) -> str:
+    return (f"{_RIFACIMENTO} La risposta conteneva cose non verificate: {'; '.join(motivi)}. "
+            "Verifica con gli strumenti o togli quelle affermazioni, poi rispondi di nuovo all'operatore.")
+
+
+def _fatti_della_storia(storia: list[ModelMessage] | None) -> tuple[list, list[str]]:
+    """Risultati degli strumenti e parole dell'operatore dei turni precedenti; i messaggi del guardiano
+    (che citano proprio i dati non verificati) non sono parole dell'operatore."""
+    risultati, testi = [], []
+    for m in storia or []:
+        for p in m.parts:
+            if isinstance(p, ToolReturnPart):
+                risultati.append(p.content if isinstance(p.content, (dict, str)) else str(p.content))
+            elif isinstance(p, UserPromptPart):
+                testo = p.content if isinstance(p.content, str) else str(p.content)
+                if not testo.startswith(_RIFACIMENTO):
+                    testi.append(testo)
+    return risultati, testi
+
+
+# --- agente ------------------------------------------------------------------------------
+
 class Lucy:
-    def __init__(self, strumenti: Strumenti, modello: Model, operatore: str = "operatore"):
+    def __init__(self, strumenti: Strumenti, modello: Model, operatore: str = "operatore",
+                 guardiano: bool = True):
         self.strumenti = strumenti
         self.modello = modello
+        self.guardiano = guardiano
         istruzioni = (f"{PERSONA}\n\nStai parlando con {operatore}. "
                       f"Fascicolo aperto: {strumenti.fascicolo.nome}.")
         self._agente = Agent(modello, instructions=istruzioni, retries=2,
@@ -140,15 +193,10 @@ class Lucy:
     def _url(self) -> str:
         return str(getattr(self.modello, "base_url", None) or "?")
 
-    async def rispondi(self, messaggio: str, storia: list[ModelMessage] | None = None) -> AsyncIterator[Evento]:
-        t0 = time.monotonic()
-        prima: float | None = None
-
-        def segna() -> None:
-            nonlocal prima
-            if prima is None:
-                prima = round(time.monotonic() - t0, 3)
-
+    async def _corsa(self, messaggio: str, storia: list[ModelMessage] | None,
+                     segna: Callable[[], None]) -> AsyncIterator[Evento]:
+        """Un giro dell'agente: gli eventi grezzi, con i Testo a pezzi. `Fine` qui porta solo la storia:
+        i tempi li mette `rispondi`. `segna()` è chiamata alla prima uscita del modello."""
         try:
             async with self._agente.run_stream_events(messaggio, message_history=storia) as eventi:
                 async for e in eventi:
@@ -175,8 +223,80 @@ class Lucy:
                             img = contenuto["immagine"]
                             yield Immagine(img.get("file", ""), img.get("didascalia", ""))
                     elif isinstance(e, AgentRunResultEvent):
-                        yield Fine(e.result.all_messages(), prima, round(time.monotonic() - t0, 3))
+                        yield Fine(e.result.all_messages(), None)
         except ModelAPIError as e:
             yield ErroreModello(f"modello non raggiungibile su {self._url()}: {e}")
         except AgentRunError as e:
             yield ErroreModello(f"il modello ha risposto in modo inatteso: {e}")
+
+    async def rispondi(self, messaggio: str, storia: list[ModelMessage] | None = None) -> AsyncIterator[Evento]:
+        """Gli eventi della risposta. Con il guardiano acceso il testo è trattenuto e, approvato, emesso
+        come un solo Testo subito prima di Fine; Chiamata, Risultato e Immagine passano subito."""
+        t0 = time.monotonic()
+        prima: float | None = None
+
+        def segna() -> None:
+            nonlocal prima
+            if prima is None:
+                prima = round(time.monotonic() - t0, 3)
+
+        def fine(storia_finale: list[ModelMessage]) -> Fine:
+            return Fine(storia_finale, prima, round(time.monotonic() - t0, 3))
+
+        if not self.guardiano:
+            async for e in self._corsa(messaggio, storia, segna):
+                yield fine(e.storia) if isinstance(e, Fine) else e
+            return
+
+        risultati, testi_operatore = _fatti_della_storia(storia)
+        testi_operatore.append(messaggio)
+        chiamate: list[str] = []
+
+        async def giro(msg: str, st: list[ModelMessage] | None, esito: dict):
+            """Inoltra Chiamata/Risultato/Immagine, trattiene il resto in `esito`."""
+            pezzi = []
+            async for e in self._corsa(msg, st, segna):
+                if isinstance(e, Testo):
+                    pezzi.append(e.delta)
+                elif isinstance(e, (Fine, ErroreModello)):
+                    esito["fine" if isinstance(e, Fine) else "errore"] = e
+                else:
+                    if isinstance(e, Chiamata):
+                        chiamate.append(e.strumento)
+                    elif isinstance(e, Risultato):
+                        risultati.append(e.contenuto)
+                    yield e
+            esito["testo"] = "".join(pezzi)
+
+        def motivi(testo: str) -> list[str]:
+            f = fatti(risultati, testi_operatore, extra=PERSONA)
+            return [_motivo(r) for r in controlla(testo, f, chiamate)]
+
+        primo: dict = {}
+        async for e in giro(messaggio, storia, primo):
+            yield e
+        if "errore" in primo:
+            yield primo["errore"]
+            return
+        motivi_primo = motivi(primo["testo"])
+        if not motivi_primo:
+            if primo["testo"]:
+                yield Testo(primo["testo"])
+            yield fine(primo["fine"].storia)
+            return
+
+        yield Rifatto(motivi_primo)
+        secondo: dict = {}
+        async for e in giro(_messaggio_rifacimento(motivi_primo), primo["fine"].storia, secondo):
+            yield e
+        if "errore" in secondo:  # il rifacimento non è riuscito: resta la prima risposta, da verificare
+            yield DaVerificare(motivi_primo)
+            yield Testo(primo["testo"])
+            yield fine(primo["fine"].storia)
+            return
+        motivi_secondo = motivi(secondo["testo"])
+        if motivi_secondo:
+            yield DaVerificare(motivi_secondo)
+        if secondo["testo"]:
+            yield Testo(secondo["testo"])
+        yield fine(secondo["fine"].storia)

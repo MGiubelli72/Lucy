@@ -192,11 +192,12 @@ class Lucy:
         self.strumenti = strumenti
         self.modello = modello
         self.guardiano = guardiano
-        istruzioni = (f"{PERSONA}\n\nStai parlando con {operatore}. "
-                      f"Fascicolo aperto: {strumenti.fascicolo.nome}.")
-        # i numeri delle istruzioni (nome del fascicolo, dell'operatore, regole della persona) sono fatti noti
-        # al modello; i commenti HTML (es. la versione della persona) non sono regole e restano fuori
-        self._istruzioni_note = _COMMENTO.sub("", istruzioni)
+        variabile = f"Stai parlando con {operatore}. Fascicolo aperto: {strumenti.fascicolo.nome}."
+        istruzioni = f"{PERSONA}\n\n{variabile}"
+        # i numeri del nome del fascicolo e dell'operatore sono fatti noti; quelli della persona valgono solo
+        # con la loro unità (controlli.fatti); i commenti HTML (es. la versione) non sono regole e restano fuori
+        self._istruzioni_note = variabile
+        self._persona_nota = _COMMENTO.sub("", PERSONA)
         self._agente = Agent(modello, instructions=istruzioni, retries=2,
                              tools=[Tool(_strumento(strumenti, n), name=n) for n in NOMI_STRUMENTI])
 
@@ -290,7 +291,7 @@ class Lucy:
             esito["testo"] = "\n\n".join(t for t in testi if t)
 
         def motivi(testo: str) -> list[str]:
-            f = fatti(risultati, testi_operatore, extra=self._istruzioni_note)
+            f = fatti(risultati, testi_operatore, extra=self._istruzioni_note, persona=self._persona_nota)
             return [_motivo(r) for r in controlla(testo, f, chiamate)]
 
         primo: dict = {}

@@ -285,3 +285,19 @@ async def test_messaggio_del_guardiano_non_e_un_fatto_nel_turno_dopo(strumenti, 
     ev = await _tutti(lucy2, "e quindi?", primo[-1].storia)
     rifatti = [e for e in ev if isinstance(e, Rifatto)]
     assert rifatti and "4" in rifatti[0].motivi[0]
+
+
+async def test_numero_della_persona_con_unita_sbagliata_e_inventato(strumenti):
+    async def stream(messages, info):
+        yield "Ci sono 3 file."
+
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream)), "quanti file ci sono?")
+    assert any(isinstance(e, Rifatto) for e in ev)
+
+
+async def test_numero_della_persona_con_la_sua_unita_non_e_rifatto(strumenti):
+    async def stream(messages, info):
+        yield "L'abbondanza di solito è di 3 mm per lato."
+
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream)), "e l'abbondanza?")
+    assert not any(isinstance(e, (Rifatto, DaVerificare)) for e in ev)

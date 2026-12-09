@@ -106,3 +106,29 @@ def test_strumento_descritto():
 def test_frasi_su_correzioni():
     assert frasi_su_correzioni("Ciao. Non c'è una correzione automatica. Ok") == [
         "Non c'è una correzione automatica"]
+
+
+PERSONA = "Abbondanza di 3 mm. Nero: C0 M0 Y0 K100. Piena al 100% no."
+
+
+def test_numero_della_persona_solo_con_la_sua_unita():
+    f = fatti([], [], persona=PERSONA)
+    assert controlla("L'abbondanza è di 3 mm per lato.", f, []) == []
+    assert controlla("L'abbondanza è di 3mm.", f, []) == []
+    assert controlla("Il nero è C0 M0 Y0 K100.", f, []) == []
+    assert controlla("Ci sono 3 file.", f, []) == [Rilievo("numero", "3")]
+    assert controlla("Sono 100 pagine.", f, []) == [Rilievo("numero", "100")]
+    f0 = fatti([{"a": 1}], [], persona=PERSONA)  # senza risultati la lista vuota ammette già lo 0
+    assert controlla("Ci sono 0 problemi.", f0, []) == [Rilievo("numero", "0")]
+    assert controlla("Il magenta è M0.", f0, []) == []
+    assert controlla("Ho 3.", f, []) == [Rilievo("numero", "3")]
+
+
+def test_unita_senza_maiuscole():
+    f = fatti([], [], persona="Abbondanza di 3 mm.")
+    assert controlla("Servono 3 MM.", f, []) == []
+
+
+def test_extra_resta_senza_unita():
+    f = fatti([], [], extra="Fascicolo aperto: Ordine 4521.", persona="Abbondanza di 3 mm.")
+    assert controlla("Ordine 4521, ci sono 4521 file.", f, []) == []

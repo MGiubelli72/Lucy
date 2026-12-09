@@ -24,6 +24,20 @@ def _normale(n: str) -> str:
     return str(int(v)) if v == int(v) else repr(v)
 
 
+# «mm» in «3 mm», «%» in «100%»; con una lettera attaccata davanti («K100», «C0») la sigla fa da unità
+_UNITA = re.compile(r"\s*(%|[^\W\d_]+)")
+_SIGLA = re.compile(r"[^\W\d_]$")
+
+
+def _con_unita(testo: str):
+    """(numero, unità) per ogni numero del testo: l'unità è la parola (o il %) che lo segue, senza
+    maiuscole, oppure la lettera attaccata davanti («K100» → «k»); vuota se non c'è."""
+    for m in _NUMERO.finditer(testo):
+        sigla = _SIGLA.search(testo[:m.start()])
+        dopo = _UNITA.match(testo, m.end())
+        yield _normale(m.group()), (sigla.group() if sigla else dopo.group(1) if dopo else "").lower()
+
+
 def numeri(testo: str) -> set[str]:
     return {_normale(n) for n in _NUMERO.findall(testo)}
 
@@ -65,10 +79,10 @@ def _letture(n: str, percentuale: bool = False) -> set[str]:
 
 
 def _numeri_risposta(testo: str):
-    """(numero, è_seguito_da_%) per ogni numero della risposta, esclusi numerazione degli elenchi e nomi dei PNG e dei PDF."""
+    """(numero, è_seguito_da_%, unità) per ogni numero della risposta, esclusi numerazione degli elenchi e nomi dei PNG e dei PDF."""
     testo = _NOME_PDF_SENZA_SPAZI.sub("", _NOME_PNG.sub("", _ELENCO.sub("", testo)))
-    for m in _NUMERO.finditer(testo):
-        yield m.group(), testo[m.end():m.end() + 2].lstrip().startswith("%")
+    for m, (_, unita) in zip(_NUMERO.finditer(testo), _con_unita(testo)):
+        yield m.group(), testo[m.end():m.end() + 2].lstrip().startswith("%"), unita
 
 
 def _conteggi(dato) -> set[str]:
@@ -112,6 +126,7 @@ _NON_CLASSIFICATO = "non classificato"
 class Fatti:
     testi: str
     numeri: set[str]
+    numeri_con_unita: set[tuple[str, str]]  # (numero, unità) ammessi dalla persona solo così
     file: set[str]
     correzioni_viste: bool
 
@@ -163,21 +178,23 @@ def _nomi_pdf(testo: str) -> list[tuple[str, set[str], bool]]:
     return trovati
 
 
-def fatti(risultati: list, testi_operatore: list[str], extra: str = "") -> Fatti:
+def fatti(risultati: list, testi_operatore: list[str], extra: str = "", persona: str = "") -> Fatti:
     """I fatti noti a Lucy: `risultati` sono i contenuti dei risultati degli strumenti, `extra` un testo di
-    sistema (la persona) i cui numeri sono ammessi."""
+    sistema (nome dell'operatore, del fascicolo) i cui numeri sono ammessi; i numeri di `persona` solo se
+    la risposta li scrive con la stessa unità («3 mm» sì, «3 file» no)."""
     testi = json.dumps([_senza_nomi_immagine(r) for r in risultati], ensure_ascii=False, default=str)
     operatore = " ".join(testi_operatore)
     sorgenti = _NOME_PDF_SENZA_SPAZI.sub("", f"{testi} {operatore}")
     noti = numeri(sorgenti) | numeri(extra) | _conteggi(risultati)
     nomi = {forma for _, forme, _ in _nomi_pdf(f"{testi} {operatore}") for forma in forme}
-    return Fatti(testi=f"{testi} {operatore}", numeri=noti, file=nomi,
+    return Fatti(testi=f"{testi} {operatore}", numeri=noti, numeri_con_unita=set(_con_unita(persona)), file=nomi,
                  correzioni_viste=_correzioni_viste(risultati))
 
 
 def numeri_inventati(risposta: str, f: Fatti) -> list[str]:
     """Numeri della risposta che non compaiono nei fatti (né come lettura possibile), in ordine crescente."""
-    return sorted({_normale(n) for n, perc in _numeri_risposta(risposta) if not (_letture(n, perc) & f.numeri)},
+    return sorted({_normale(n) for n, perc, unita in _numeri_risposta(risposta)
+                   if not (_letture(n, perc) & f.numeri) and (_normale(n), unita) not in f.numeri_con_unita},
                   key=lambda n: float(n))
 
 

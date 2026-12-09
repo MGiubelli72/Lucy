@@ -188,6 +188,7 @@ async def test_chat_da_verificare_e_registro(coda, imp, op1):
     righe = (imp.dati / "guardiano.jsonl").read_text(encoding="utf-8").splitlines()
     registro = [json.loads(r) for r in righe]
     assert [r["evento"] for r in registro] == ["rifatto", "da_verificare"]
+    assert registro[1]["interrotto"] is None
     assert all(r["operatore"] == op1.id and r["consegna"] == k.id and r["modello"] == "function::stream"
                for r in registro)
     assert all(r["motivi"] and r["quando"] for r in registro)
@@ -526,3 +527,35 @@ def test_configurazione_conferma_secondi(client, monkeypatch):
     monkeypatch.setenv("LUCY_CONFERMA_SECONDI", "0")
     with pytest.raises(ValueError, match="LUCY_CONFERMA_SECONDI"):
         Impostazioni.da_ambiente()
+
+
+def sbaglia_poi_resta_muto(prima_di_tacere=lambda: None):
+    """Primo giro: un numero inventato; nel rifacimento chiama `prima_di_tacere()` e poi non dice niente."""
+
+    async def stream(messages, info):
+        if any(isinstance(p, UserPromptPart) and str(p.content).startswith("[controllo automatico]")
+               for m in messages for p in m.parts):
+            prima_di_tacere()
+            await asyncio.sleep(30)
+        yield "Ci sono 47 file."
+
+    return stream
+
+
+async def test_rifacimento_bloccato_nel_registro(coda, imp, op1):
+    imp.passo_massimo_secondi = 1
+    ev = await tutti(conversazioni(coda, imp, sbaglia_poi_resta_muto()), op1, "quanti file ci sono?")
+    assert [e["tipo"] for e in ev] == ["apertura", "da_verificare", "testo", "fine"]
+    registro = [json.loads(r) for r in (imp.dati / "guardiano.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["evento"] for r in registro] == ["rifatto", "da_verificare"]
+    assert registro[1]["interrotto"] == "bloccato"
+
+
+async def test_rifacimento_fermato_nel_registro(coda, imp, op1):
+    conv = Conversazioni(coda, imp, None)
+    conv.modello = FunctionModel(stream_function=sbaglia_poi_resta_muto(lambda: conv.ferma(op1.id)))
+    ev = await tutti(conv, op1, "quanti file ci sono?")
+    assert [e["tipo"] for e in ev] == ["apertura", "da_verificare", "testo", "fine"]
+    registro = [json.loads(r) for r in (imp.dati / "guardiano.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["evento"] for r in registro] == ["rifatto", "da_verificare"]
+    assert registro[1]["interrotto"] == "fermato"

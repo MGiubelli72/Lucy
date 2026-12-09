@@ -178,7 +178,7 @@ async def test_bloccato_nel_rifacimento(fascicolo_nero_ricco, ricette):
                 passo_massimo_s=1.0)
     ev = [e async for e in lucy.rispondi("quanti file ci sono?")]
     assert [type(e) for e in ev] == [Apertura, Chiamata, Risultato, Rifatto, DaVerificare, Testo, Fine]
-    assert ev[4].motivi == ev[3].motivi
+    assert ev[4].motivi == ev[3].motivi and ev[4].interrotto == "bloccato"
     assert ev[5] == Testo("Ci sono 4 file.")
     assert not any(isinstance(e, Bloccato) or e == Testo(BLOCCATA) for e in ev)
 
@@ -192,7 +192,7 @@ async def test_fermato_nel_rifacimento(strumenti, fascicolo_nero_ricco):
         if isinstance(e, Rifatto):
             ferma.set()
     assert [type(e) for e in ev] == [Apertura, Chiamata, Risultato, Rifatto, DaVerificare, Testo, Fine]
-    assert ev[4].motivi == ev[3].motivi
+    assert ev[4].motivi == ev[3].motivi and ev[4].interrotto == "fermato"
     assert ev[5] == Testo("Ci sono 4 file.")
     assert not any(isinstance(e, Fermato) for e in ev)
 

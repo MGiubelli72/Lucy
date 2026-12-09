@@ -146,8 +146,10 @@ class Rifatto:
 
 @dataclass(frozen=True)
 class DaVerificare:
-    """Anche la seconda risposta non passa il guardiano: il Testo che segue va verificato."""
+    """Anche la seconda risposta non passa il guardiano: il Testo che segue va verificato. `interrotto` è
+    "fermato" o "bloccato" se il secondo giro è stato interrotto da Ferma o dal passo bloccato."""
     motivi: list[str]
+    interrotto: str | None = None
 
 
 Evento = (Apertura | Testo | Chiamata | Risultato | Immagine | Fine | ErroreModello | Rifatto | DaVerificare
@@ -443,7 +445,8 @@ class Lucy:
         if "errore" in secondo or "interrotto" in secondo or not secondo["testo"]:
             # il rifacimento non è riuscito, è stato fermato o bloccato, o non ha detto niente:
             # resta la prima risposta, da verificare (senza «Mi sono fermata/bloccata»)
-            yield DaVerificare(motivi_primo)
+            i = secondo.get("interrotto")
+            yield DaVerificare(motivi_primo, None if i is None else "fermato" if i.fermato else "bloccato")
             yield Testo(primo["testo"])
             yield fine(primo["fine"].storia)
             return

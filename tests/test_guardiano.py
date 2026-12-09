@@ -109,6 +109,7 @@ async def test_rifacimento_fallito_da_verificare(strumenti, fascicolo_nero_ricco
     # anche nel secondo giro il 4 resta non verificato: i motivi del primo giro non sono fatti
     # (per il turno successivo vedi test_messaggio_del_guardiano_non_e_un_fatto_nel_turno_dopo)
     assert len(ev[3].motivi) == 2 and "4" in ev[3].motivi[0] and "5" in ev[3].motivi[1]
+    assert ev[3].interrotto is None
     assert ev[4] == Testo("Ci sono 4 o 5 file.")
 
 
@@ -159,7 +160,7 @@ async def test_errore_nel_rifacimento(strumenti, fascicolo_nero_ricco):
     assert not any(isinstance(e, ErroreModello) for e in ev)
     tipi = [type(e) for e in ev]
     assert tipi == [Chiamata, Risultato, Rifatto, DaVerificare, Testo, Fine]
-    assert ev[3].motivi == ev[2].motivi
+    assert ev[3].motivi == ev[2].motivi and ev[3].interrotto is None
     assert ev[4] == Testo("Ci sono 4 file.")
 
 
@@ -267,7 +268,7 @@ async def test_seconda_risposta_vuota_resta_la_prima_da_verificare(strumenti, fa
     ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream)), "quanti file ci sono?")
     tipi = [type(e) for e in ev]
     assert tipi == [Chiamata, Risultato, Rifatto, DaVerificare, Testo, Fine]
-    assert ev[3].motivi == ev[2].motivi
+    assert ev[3].motivi == ev[2].motivi and ev[3].interrotto is None
     assert ev[4] == Testo("Ci sono 4 file.")
 
 

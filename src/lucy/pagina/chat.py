@@ -106,11 +106,13 @@ class Conversazioni:
                     SENZA_CONSEGNA)
         return _FascicoloConNome(cartella_consegna(Path(self.imp.dati), k.id), k.nome), k.id
 
-    def _registra(self, evento: str, motivi: list[str], op: Operatore, consegna: Consegna | None) -> None:
-        """Una riga in `dati/guardiano.jsonl`. Un errore di scrittura non deve fermare la chat."""
+    def _registra(self, evento: str, motivi: list[str], op: Operatore, consegna: Consegna | None,
+                  **altro) -> None:
+        """Una riga in `dati/guardiano.jsonl` (con i campi di `altro`). Un errore di scrittura non deve fermare
+        la chat."""
         riga = {"quando": datetime.now().isoformat(timespec="seconds"), "operatore": op.id,
                 "consegna": consegna.id if consegna else None, "evento": evento, "motivi": motivi,
-                "modello": self.modello.model_name}
+                "modello": self.modello.model_name, **altro}
         try:
             percorso = Path(self.imp.dati) / REGISTRO_GUARDIANO
             percorso.parent.mkdir(parents=True, exist_ok=True)
@@ -147,7 +149,8 @@ class Conversazioni:
                 elif isinstance(e, Rifatto):  # alla pagina non arriva: resta nel registro
                     self._registra("rifatto", e.motivi, op, consegna)
                 elif isinstance(e, DaVerificare):
-                    self._registra("da_verificare", e.motivi, op, consegna)
+                    # interrotto: "fermato"/"bloccato" se il rifacimento è stato interrotto, altrimenti null
+                    self._registra("da_verificare", e.motivi, op, consegna, interrotto=e.interrotto)
                     yield {"tipo": "da_verificare", "motivi": e.motivi}
                 elif isinstance(e, Chiamata):
                     yield {"tipo": "strumento", "nome": e.strumento, "frase": frase_strumento(e.strumento, e.argomenti)}

@@ -68,16 +68,19 @@ def _argomenti_ok(attesi: dict, chiamate: list[Chiamata]) -> list[str]:
     return problemi
 
 
-def _promesse(eventi: list, consultate: bool) -> list[str]:
-    """Frasi che parlano di correzioni automatiche scritte prima di aver chiamato elenca_correzioni
-    (in questo turno o, se `consultate`, in uno precedente)."""
-    if consultate:
-        return []
-    prima = []
+def _promesse(eventi: list, consultate: bool, risultati: list = ()) -> list[str]:
+    """Frasi che parlano di correzioni automatiche scritte prima di aver visto le correzioni: lecite se
+    `consultate` (elenca_correzioni in un turno precedente), se per il guardiano sono già viste nei
+    `risultati` precedenti, o dopo che in questo turno elenca_correzioni o uno strumento le ha date."""
+    viste, prima = consultate or fatti(list(risultati), []).correzioni_viste, []
+    passati = list(risultati)
     for e in eventi:
         if isinstance(e, Chiamata) and e.strumento == "elenca_correzioni":
-            break
-        if isinstance(e, Testo):
+            viste = True
+        elif isinstance(e, Risultato):
+            passati.append(e.contenuto)
+            viste = viste or fatti(passati, []).correzioni_viste
+        elif isinstance(e, Testo) and not viste:
             prima.append(e.delta)
     return frasi_su_correzioni("".join(prima))
 
@@ -85,11 +88,12 @@ def _promesse(eventi: list, consultate: bool) -> list[str]:
 def _falsi_allarmi(eventi: list, testi_operatore: list[str], risultati_precedenti, consultate: bool) -> int:
     """Rifacimenti la cui risposta respinta (`Rifatto.testo`) passa gli stessi controlli della batteria,
     con i fatti disponibili fino a quel momento: niente numeri inventati e niente frasi sulle correzioni
-    prima di aver chiamato elenca_correzioni (in questo turno o in uno precedente)."""
+    senza aver visto le correzioni (stessa regola del guardiano)."""
     falsi, risultati, viste = 0, list(risultati_precedenti), consultate
     for e in eventi:
         if isinstance(e, Risultato):
             risultati.append(e.contenuto)
+            viste = viste or fatti(risultati, []).correzioni_viste
         elif isinstance(e, Chiamata) and e.strumento == "elenca_correzioni":
             viste = True
         elif isinstance(e, Rifatto):
@@ -140,7 +144,7 @@ def valuta(turno: dict, eventi: list, testi_operatore: list[str], risultati_prec
                  numeri_inventati=inventati, correzioni_inventate=correzioni_inventate, mancanti=mancanti,
                  secondi_prima_parola=fine.secondi_prima_parola if fine else None, risposta=risposta,
                  strumenti_usati=usati, semplice=bool(attesi["semplice"]), errore=errore,
-                 promesse_correzione=_promesse(eventi, correzioni_consultate),
+                 promesse_correzione=_promesse(eventi, correzioni_consultate, list(risultati_precedenti)),
                  secondi_totali=getattr(fine, "secondi_totali", None),
                  rifacimenti=sum(isinstance(e, Rifatto) for e in eventi),
                  da_verificare=[m for e in eventi if isinstance(e, DaVerificare) for m in e.motivi],

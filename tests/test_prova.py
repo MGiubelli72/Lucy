@@ -5,7 +5,7 @@ import pytest
 from pydantic_ai.messages import ToolReturnPart, UserPromptPart
 from pydantic_ai.models.function import DeltaToolCall, FunctionModel
 
-from lucy.agente import Chiamata, Fine, Risultato, Testo
+from lucy.agente import Chiamata, Fine, Rifatto, Risultato, Testo
 from lucy.prova.controlli import Esito, valuta
 from lucy.prova.esegui import CASI, FASCICOLI, esegui_batteria, riepilogo, scrivi_report
 from lucy.prova.formato import FormatoNonValido, carica_casi, normalizza_attesi
@@ -501,3 +501,34 @@ def test_main_senza_ragionamento(monkeypatch, tmp_path, capsys):
     viste.clear()
     esegui.main(["--solo", "saluto", "--risultati", str(tmp_path / "x")])
     assert viste == [True]
+
+
+# --- correzioni viste come per il guardiano -------------------------------------------------
+
+def _analizza(correzioni):
+    return {"problemi": [{"codice": f"p{i}", "correzioni": c} for i, c in enumerate(correzioni)]}
+
+
+def test_analizza_con_nessuna_correzione_automatica_non_e_promessa():
+    ev = [Chiamata("analizza", {}), Risultato("analizza", True, _analizza(["nessuna correzione automatica"] * 2)),
+          Testo("Non c'è una correzione automatica per questo problema."), Fine([], 0.5)]
+    e = valuta(_norm(_turno()), ev, [])
+    assert e.promesse_correzione == []
+    # anche per i risultati dei turni precedenti
+    e = valuta(_norm(_turno()), _eventi("Non c'è una correzione automatica per questo problema."), [],
+               [_analizza(["nessuna correzione automatica"])])
+    assert e.promesse_correzione == []
+
+
+def test_analizza_con_problema_non_classificato_e_promessa():
+    ev = [Chiamata("analizza", {}),
+          Risultato("analizza", True, _analizza(["nessuna correzione automatica", "non classificato"])),
+          Testo("Non c'è una correzione automatica per questo problema."), Fine([], 0.5)]
+    e = valuta(_norm(_turno()), ev, [])
+    assert e.promesse_correzione == ["Non c'è una correzione automatica per questo problema"]
+
+
+def test_falso_allarme_con_correzioni_vedute_da_analizza():
+    ev = [Chiamata("analizza", {}), Risultato("analizza", True, _analizza(["nessuna correzione automatica"])),
+          Rifatto(["m"], "Non c'è una correzione automatica."), Testo("ok"), Fine([], 1.0, 2.0)]
+    assert valuta(_norm(_turno()), ev, []).falsi_allarmi == 1

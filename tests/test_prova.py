@@ -302,14 +302,48 @@ def test_report_tempo_e_inventati():
 
 
 def test_report_conta_rifacimenti(tmp_path):
-    esiti = [_esito(0, rifacimenti=1), _esito(1, rifacimenti=2, da_verificare=["il 4 non risulta"]),
+    esiti = [_esito(0, rifacimenti=1, falsi_allarmi=1), _esito(1, rifacimenti=2, da_verificare=["il 4 non risulta"]),
              _esito(2, rifacimenti=1, strumenti_ok=False), _esito(3)]
     r = riepilogo(esiti)
-    assert r["rifacimenti"] == 4 and r["rifacimenti_su_turni_riusciti"] == 3 and r["da_verificare"] == 1
+    assert r["rifacimenti"] == 4 and r["falsi_allarmi"] == 1 and r["da_verificare"] == 1
     testo = scrivi_report(esiti, "m", tmp_path).read_text()
-    assert "Rifacimenti del guardiano" in testo and "4 (falsi allarmi su turni riusciti: 3)" in testo
+    assert "Rifacimenti del guardiano" in testo and "4 (falsi allarmi: 1)" in testo
     assert "Da verificare" in testo and "il 4 non risulta" in testo
     assert "attesa percepita" in testo
+
+
+def test_da_verificare_conta_i_turni_non_i_motivi():
+    esiti = [_esito(0, da_verificare=["il 4 non risulta", "il 5 non risulta", "il 6 non risulta"]),
+             _esito(1, da_verificare=["il 7 non risulta"]), _esito(2)]
+    assert riepilogo(esiti)["da_verificare"] == 2
+
+
+_TRE_FILE = {"fascicolo": "F", "file": [{"nome": "a.pdf"}, {"nome": "b.pdf"}, {"nome": "c.pdf"}]}
+
+
+def _eventi_rifatti(prima: str, seconda: str = "Ci sono 3 file."):
+    from lucy.agente import Rifatto
+    return [Chiamata("elenca_file", {}), Risultato("elenca_file", True, _TRE_FILE),
+            Rifatto(["motivo"], prima), Testo(seconda), Fine([], 1.0, 2.0)]
+
+
+def test_rifacimento_su_risposta_sbagliata_non_e_falso_allarme():
+    e = valuta(_norm(_turno(strumenti=["elenca_file"])), _eventi_rifatti("Ci sono 4 file."), ["quanti file?"])
+    assert e.rifacimenti == 1 and e.falsi_allarmi == 0
+    e = valuta(_norm(_turno(strumenti=["elenca_file"])),
+               _eventi_rifatti("Ci sono 3 file. Non esiste una correzione automatica."), ["quanti file?"])
+    assert e.falsi_allarmi == 0
+
+
+def test_rifacimento_su_risposta_corretta_e_falso_allarme():
+    e = valuta(_norm(_turno(strumenti=["elenca_file"])), _eventi_rifatti("Ci sono 3 file: a.pdf, b.pdf e c.pdf."),
+               ["quanti file?"])
+    assert e.rifacimenti == 1 and e.falsi_allarmi == 1
+    # le correzioni guardate in un turno precedente rendono corretta la frase sulle correzioni
+    e = valuta(_norm(_turno(strumenti=["elenca_file"])),
+               _eventi_rifatti("Ci sono 3 file. Non esiste una correzione automatica."), ["quanti file?"],
+               correzioni_consultate=True)
+    assert e.falsi_allarmi == 1
 
 
 async def test_esegui_batteria_riporta_il_guardiano(tmp_path):

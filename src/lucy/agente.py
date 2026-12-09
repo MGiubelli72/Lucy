@@ -91,6 +91,11 @@ class Immagine:
 
 
 @dataclass(frozen=True)
+class _NuovaParte:
+    """Interno a `_corsa`: inizia una nuova parte di testo del modello (non arriva mai fuori da Lucy)."""
+
+
+@dataclass(frozen=True)
 class Fine:
     storia: list[ModelMessage] = field(repr=False)
     secondi_prima_parola: float | None  # dal messaggio alla prima uscita del modello (testo o chiamata)
@@ -104,8 +109,9 @@ class ErroreModello:
 
 @dataclass(frozen=True)
 class Rifatto:
-    """Il guardiano ha mandato indietro la prima risposta: segue il secondo giro."""
+    """Il guardiano ha mandato indietro la prima risposta (`testo`, mai mostrato): segue il secondo giro."""
     motivi: list[str]
+    testo: str = ""
 
 
 @dataclass(frozen=True)
@@ -204,7 +210,10 @@ class Lucy:
         try:
             async with self._agente.run_stream_events(messaggio, message_history=storia) as eventi:
                 async for e in eventi:
-                    if isinstance(e, PartStartEvent) and isinstance(e.part, TextPart) and e.part.content:
+                    if isinstance(e, PartStartEvent) and isinstance(e.part, TextPart):
+                        yield _NuovaParte()
+                        if not e.part.content:
+                            continue
                         if e.part.content.strip():  # le righe vuote iniziali non sono la prima parola
                             segna()
                         yield Testo(e.part.content)
@@ -249,7 +258,8 @@ class Lucy:
 
         if not self.guardiano:
             async for e in self._corsa(messaggio, storia, segna):
-                yield fine(e.storia) if isinstance(e, Fine) else e
+                if not isinstance(e, _NuovaParte):
+                    yield fine(e.storia) if isinstance(e, Fine) else e
             return
 
         risultati, testi_operatore = _fatti_della_storia(storia)
@@ -257,11 +267,17 @@ class Lucy:
         chiamate: list[str] = []
 
         async def giro(msg: str, st: list[ModelMessage] | None, esito: dict):
-            """Inoltra Chiamata/Risultato/Immagine, trattiene il resto in `esito`."""
-            pezzi = []
+            """Inoltra Chiamata/Risultato/Immagine, trattiene il resto in `esito`. Le parti di testo
+            distinte (per esempio prima e dopo una chiamata) sono unite con una riga vuota: il testo
+            controllato è esattamente quello che vedrà l'operatore."""
+            parti: list[list[str]] = []
             async for e in self._corsa(msg, st, segna):
-                if isinstance(e, Testo):
-                    pezzi.append(e.delta)
+                if isinstance(e, _NuovaParte):
+                    parti.append([])
+                elif isinstance(e, Testo):
+                    if not parti:
+                        parti.append([])
+                    parti[-1].append(e.delta)
                 elif isinstance(e, (Fine, ErroreModello)):
                     esito["fine" if isinstance(e, Fine) else "errore"] = e
                 else:
@@ -270,7 +286,8 @@ class Lucy:
                     elif isinstance(e, Risultato):
                         risultati.append(e.contenuto)
                     yield e
-            esito["testo"] = "".join(pezzi)
+            testi = ("".join(p).strip() for p in parti)
+            esito["testo"] = "\n\n".join(t for t in testi if t)
 
         def motivi(testo: str) -> list[str]:
             f = fatti(risultati, testi_operatore, extra=self._istruzioni_note)
@@ -289,11 +306,12 @@ class Lucy:
             yield fine(primo["fine"].storia)
             return
 
-        yield Rifatto(motivi_primo)
+        yield Rifatto(motivi_primo, primo["testo"])
         secondo: dict = {}
         async for e in giro(_messaggio_rifacimento(motivi_primo), primo["fine"].storia, secondo):
             yield e
-        if "errore" in secondo:  # il rifacimento non è riuscito: resta la prima risposta, da verificare
+        if "errore" in secondo or not secondo["testo"]:
+            # il rifacimento non è riuscito o non ha detto niente: resta la prima risposta, da verificare
             yield DaVerificare(motivi_primo)
             yield Testo(primo["testo"])
             yield fine(primo["fine"].storia)
@@ -301,6 +319,5 @@ class Lucy:
         motivi_secondo = motivi(secondo["testo"])
         if motivi_secondo:
             yield DaVerificare(motivi_secondo)
-        if secondo["testo"]:
-            yield Testo(secondo["testo"])
+        yield Testo(secondo["testo"])
         yield fine(secondo["fine"].storia)

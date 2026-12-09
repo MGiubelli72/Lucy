@@ -28,16 +28,23 @@ class TabellaCorrezioni:
     @classmethod
     def carica(cls, percorso: Path | None = None) -> TabellaCorrezioni:
         percorso = Path(percorso or PERCORSO_PREDEFINITO)
+        inizio = f"la tabella delle correzioni ({percorso.name}) non è leggibile"
         try:
             dati = json.loads(percorso.read_text(encoding="utf-8"))
-            problemi = dati.get("problemi", {})
-            if not isinstance(problemi, dict) or not all(
-                    isinstance(a, list) and all(isinstance(x, str) for x in a) for a in problemi.values()):
-                raise ValueError("«problemi» deve associare a ogni codice una lista di nomi di azioni")
-            return cls(approvata=dati.get("approvata") is True,
-                       problemi={codice: list(azioni) for codice, azioni in problemi.items()})
-        except (OSError, ValueError, AttributeError) as e:
-            raise TabellaNonValida(f"la tabella delle correzioni ({percorso.name}) non è leggibile: {e}") from e
+        except FileNotFoundError:
+            raise TabellaNonValida(f"{inizio}: il file non esiste") from None
+        except json.JSONDecodeError as e:
+            raise TabellaNonValida(f"{inizio}: JSON non valido alla riga {e.lineno}, colonna {e.colno}") from None
+        except (OSError, UnicodeDecodeError):
+            raise TabellaNonValida(f"{inizio}: il file non si può aprire o non è testo UTF-8") from None
+        if not isinstance(dati, dict):
+            raise TabellaNonValida(f"{inizio}: la radice deve essere un oggetto JSON con «approvata» e «problemi»")
+        problemi = dati.get("problemi", {})
+        if not isinstance(problemi, dict) or not all(
+                isinstance(a, list) and all(isinstance(x, str) for x in a) for a in problemi.values()):
+            raise TabellaNonValida(f"{inizio}: «problemi» deve associare a ogni codice una lista di nomi di azioni")
+        return cls(approvata=dati.get("approvata") is True,
+                   problemi={codice: list(azioni) for codice, azioni in problemi.items()})
 
     def per_problema(self, codice: str) -> list[str] | str:
         """Le azioni che correggono il problema, «nessuna correzione automatica» o «non classificato»

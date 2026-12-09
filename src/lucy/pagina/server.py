@@ -107,7 +107,7 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
     consegne_dir = dati / "consegne"
     arrivi_dir = dati / "arrivi"  # file appena ricevuti, prima di avere una consegna
     coda = Coda(dati)
-    conversazioni = Conversazioni(coda, imp, modello)
+    conversazioni = Conversazioni(coda, imp, modello)  # verifica la tabella delle correzioni: se è rotta non parte
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

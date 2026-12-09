@@ -100,7 +100,8 @@ async def test_rifacimento_fallito_da_verificare(strumenti, fascicolo_nero_ricco
     ev = await _tutti(Lucy(strumenti, modello), "quanti file ci sono?")
     tipi = [type(e) for e in ev]
     assert tipi == [Chiamata, Risultato, Rifatto, DaVerificare, Testo, Fine]
-    # il 4 citato nel messaggio del guardiano non diventa un fatto
+    # anche nel secondo giro il 4 resta non verificato: i motivi del primo giro non sono fatti
+    # (per il turno successivo vedi test_messaggio_del_guardiano_non_e_un_fatto_nel_turno_dopo)
     assert len(ev[3].motivi) == 2 and "4" in ev[3].motivi[0] and "5" in ev[3].motivi[1]
     assert ev[4] == Testo("Ci sono 4 o 5 file.")
 
@@ -195,3 +196,92 @@ async def test_numero_del_commento_di_versione_non_e_un_fatto(strumenti):
 
     ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream)), "quanti problemi ci sono?")
     assert any(isinstance(e, Rifatto) for e in ev)
+
+
+async def test_testi_separati_da_una_chiamata_uniti_con_riga_vuota(strumenti):
+    async def stream(messages, info):
+        if isinstance(_ultimo(messages), ToolReturnPart):
+            yield "Il fascicolo ha "
+            yield "2 file."
+        else:
+            yield "Controllo subito."
+            yield {0: DeltaToolCall(name="elenca_file", json_args="{}")}
+
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream)), "quanti file?")
+    assert not any(isinstance(e, (Rifatto, DaVerificare)) for e in ev)
+    assert _testi(ev) == [Testo("Controllo subito.\n\nIl fascicolo ha 2 file.")]
+
+
+async def test_testo_mostrato_e_testo_controllato_coincidono(strumenti):
+    # il guardiano controlla (e il Rifatto riporta) lo stesso testo unito che vedrebbe l'operatore
+    async def stream(messages, info):
+        if isinstance(_ultimo(messages), ToolReturnPart):
+            yield "Ci sono 5 file."
+        else:
+            yield "Controllo subito."
+            yield {0: DeltaToolCall(name="elenca_file", json_args="{}")}
+
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream)), "quanti file?")
+    rifatto = next(e for e in ev if isinstance(e, Rifatto))
+    assert rifatto.testo == "Controllo subito.\n\nCi sono 5 file."
+
+
+async def test_immagine_in_entrambi_i_giri(strumenti, fascicolo):
+    strumenti.analizza("senza_abbondanza.pdf", "grande_formato", W, H)
+    dettaglio = json.dumps({"file": "senza_abbondanza.pdf", "problema": 1})
+
+    async def stream(messages, info):
+        ultimo = _ultimo(messages)
+        if isinstance(ultimo, ToolReturnPart):
+            rifacendo = any(isinstance(p, UserPromptPart) and str(p.content).startswith(RIFACIMENTO)
+                            for m in messages for p in m.parts)
+            yield "Ecco il dettaglio del problema 1." if rifacendo else "Ecco il dettaglio: ci sono 47 problemi."
+        else:
+            yield {0: DeltaToolCall(name="mostra_dettaglio", json_args=dettaglio)}
+
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream)), "fammi vedere il problema 1")
+    tipi = [type(e) for e in ev]
+    assert tipi == [Chiamata, Risultato, Immagine, Rifatto, Chiamata, Risultato, Immagine, Testo, Fine]
+    immagini = [e for e in ev if isinstance(e, Immagine)]
+    assert immagini[0].file != immagini[1].file  # una per giro, nessuna ripetuta
+    assert all((fascicolo.cartella_immagini / i.file).is_file() for i in immagini)
+    assert _testi(ev) == [Testo("Ecco il dettaglio del problema 1.")]
+
+
+async def test_seconda_risposta_vuota_resta_la_prima_da_verificare(strumenti, fascicolo_nero_ricco):
+    async def stream(messages, info):
+        if any(isinstance(p, UserPromptPart) and str(p.content).startswith(RIFACIMENTO)
+               for m in messages for p in m.parts):
+            yield " \n "  # il rifacimento non dice niente
+        elif isinstance(_ultimo(messages), ToolReturnPart):
+            yield "Ci sono 4 file."
+        else:
+            yield {0: DeltaToolCall(name="elenca_file", json_args="{}")}
+
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream)), "quanti file ci sono?")
+    tipi = [type(e) for e in ev]
+    assert tipi == [Chiamata, Risultato, Rifatto, DaVerificare, Testo, Fine]
+    assert ev[3].motivi == ev[2].motivi
+    assert ev[4] == Testo("Ci sono 4 file.")
+
+
+async def test_rifatto_porta_il_testo_respinto(strumenti, fascicolo_nero_ricco):
+    modello = modello_due_giri("Ci sono 4 file.", risposta("Ci sono 3 file."))
+    ev = await _tutti(Lucy(strumenti, modello), "quanti file ci sono?")
+    assert next(e for e in ev if isinstance(e, Rifatto)).testo == "Ci sono 4 file."
+
+
+async def test_messaggio_del_guardiano_non_e_un_fatto_nel_turno_dopo(strumenti, fascicolo_nero_ricco):
+    modello = modello_due_giri("Ci sono 4 file.", risposta("Ci sono 3 file."))
+    lucy = Lucy(strumenti, modello)
+    primo = await _tutti(lucy, "quanti file ci sono?")
+    assert any(isinstance(e, Rifatto) and "4" in e.motivi[0] for e in primo)
+    assert RIFACIMENTO in json.dumps([str(p) for m in primo[-1].storia for p in m.parts])
+
+    async def stream(messages, info):
+        yield "Te l'ho detto: sono 4."
+
+    lucy2 = Lucy(strumenti, FunctionModel(stream_function=stream))
+    ev = await _tutti(lucy2, "e quindi?", primo[-1].storia)
+    rifatti = [e for e in ev if isinstance(e, Rifatto)]
+    assert rifatti and "4" in rifatti[0].motivi[0]

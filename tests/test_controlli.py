@@ -30,7 +30,21 @@ def test_file_maiuscole_spazi():
     f = fatti([{"file": [{"nome": "P04.pdf"}]}], [])
     assert controlla("ho guardato p04.pdf", f, []) == []
     assert controlla("ho guardato P04 .pdf", f, []) == []
-    assert controlla("ho guardato P05 .pdf", f, []) == [Rilievo("file", "P05.pdf")]
+    # «.pdf» staccato: è un nome solo se combacia con un fatto, altrimenti è l'estensione
+    assert controlla("ho guardato P05 .pdf", f, []) == []
+    assert controlla("ho guardato P05.pdf", f, []) == [Rilievo("file", "P05.pdf")]
+
+
+def test_estensione_pdf_non_e_un_file():
+    f = fatti([{"file": [{"nome": "P04.pdf"}]}], [])
+    assert controlla("Puoi caricare solo file .pdf", f, []) == []
+    assert controlla("Carica un file .PDF, per favore.", f, []) == []
+
+
+def test_estensione_isolata_non_entra_tra_i_fatti():
+    f = fatti([{"nota": "si accettano solo file .pdf"}], ["mandami i .pdf"])
+    assert ".pdf" not in f.file
+    assert controlla("Ecco P99.pdf", f, []) == [Rilievo("file", "P99.pdf")]
 
 
 def test_file_detto_dall_operatore():
@@ -59,6 +73,27 @@ def test_correzioni_non_classificato_non_conta_come_vista():
     f = fatti([{"problemi": [{"id": 1, "correzioni": "non classificato"}]}], [])
     assert not f.correzioni_viste
     assert controlla("Non c'è una correzione automatica.", f, [])
+
+
+def test_correzioni_miste_non_classificato_non_viste():
+    # un problema classificato non rende «viste» le correzioni degli altri
+    misti = [{"problemi": [{"numero": 1, "correzioni": ["testo_nero_k100"]},
+                           {"numero": 2, "correzioni": "non classificato"}]}]
+    f = fatti(misti, [])
+    assert not f.correzioni_viste
+    assert [r.tipo for r in controlla("Per il problema 2 non esiste una correzione automatica.", f, [])] == [
+        "correzione"]
+    # anche in un altro risultato, «non classificato» basta a non considerarle viste
+    assert not fatti([{"problemi": [{"correzioni": ["x"]}]}, {"problemi": [{"correzioni": "non classificato"}]}],
+                     []).correzioni_viste
+
+
+def test_elenca_correzioni_rende_viste_le_correzioni():
+    elenco = {"correzioni": [{"nome": "testo_nero_k100", "descrizione": "d", "parametri": {}}]}
+    misti = {"problemi": [{"numero": 2, "correzioni": "non classificato"}]}
+    f = fatti([misti, elenco], [])
+    assert f.correzioni_viste
+    assert controlla("Per il problema 2 non esiste una correzione automatica.", f, []) == []
 
 
 def test_strumento_descritto():

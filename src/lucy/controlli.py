@@ -122,26 +122,44 @@ class Rilievo:
     dettaglio: str
 
 
-def _correzioni_viste(dato) -> bool:
-    """Un risultato ha la chiave «correzioni» (anche annidata) con un valore diverso da «non classificato»."""
+def _valori_correzioni(dato) -> list:
+    """I valori di tutte le chiavi «correzioni» (anche annidate) di un risultato."""
     if isinstance(dato, dict):
-        if "correzioni" in dato and dato["correzioni"] != _NON_CLASSIFICATO:
-            return True
-        return any(_correzioni_viste(v) for v in dato.values())
+        propri = [dato["correzioni"]] if "correzioni" in dato else []
+        return propri + [x for v in dato.values() for x in _valori_correzioni(v)]
     if isinstance(dato, (list, tuple)):
-        return any(_correzioni_viste(v) for v in dato)
-    return False
+        return [x for v in dato for x in _valori_correzioni(v)]
+    return []
 
 
-def _nomi_pdf(testo: str) -> list[tuple[str, set[str]]]:
-    """Per ogni «...pdf» del testo: l'ultima parola e le forme normalizzate (minuscole, senza spazi) di
-    ogni suffisso di parole, così un nome con spazi e uno preceduto da altre parole si riconoscono."""
+def _e_elenco_correzioni(dato) -> bool:
+    """Il risultato di elenca_correzioni: {"correzioni": [{"nome": ..., "descrizione": ..., ...}, ...]}."""
+    elenco = dato.get("correzioni") if isinstance(dato, dict) else None
+    return isinstance(elenco, list) and all(isinstance(c, dict) and "nome" in c for c in elenco)
+
+
+def _correzioni_viste(risultati: list) -> bool:
+    """Le correzioni sono «viste» se c'è il risultato di elenca_correzioni, oppure se almeno un risultato
+    ha la chiave «correzioni» e nessun valore, in tutti i risultati, è «non classificato» (un problema
+    classificato non dice niente degli altri)."""
+    if any(_e_elenco_correzioni(r) for r in risultati):
+        return True
+    valori = [v for r in risultati for v in _valori_correzioni(r)]
+    return bool(valori) and _NON_CLASSIFICATO not in valori
+
+
+def _nomi_pdf(testo: str) -> list[tuple[str, set[str], bool]]:
+    """Per ogni «...pdf» del testo: l'ultima parola, le forme normalizzate (minuscole, senza spazi) di
+    ogni suffisso di parole, così un nome con spazi e uno preceduto da altre parole si riconoscono, e se
+    il «.pdf» è staccato dalla parola prima (può essere solo l'estensione: «carica un file .pdf»).
+    La forma «.pdf» da sola non è un nome e non entra tra le forme."""
     trovati = []
     for m in _NOME_PDF.finditer(testo):
         parole = m.group().split()
-        forme = {"".join(parole[i:]).lower() for i in range(len(parole))}
-        ultima = "".join(parole[-2:]) if len(parole) > 1 and parole[-1].lower() == ".pdf" else parole[-1]
-        trovati.append((ultima, forme))
+        staccato = parole[-1].lower() == ".pdf"
+        forme = {"".join(parole[i:]).lower() for i in range(len(parole))} - {".pdf"}
+        ultima = "".join(parole[-2:]) if len(parole) > 1 and staccato else parole[-1]
+        trovati.append((ultima, forme, staccato))
     return trovati
 
 
@@ -152,9 +170,9 @@ def fatti(risultati: list, testi_operatore: list[str], extra: str = "") -> Fatti
     operatore = " ".join(testi_operatore)
     sorgenti = _NOME_PDF_SENZA_SPAZI.sub("", f"{testi} {operatore}")
     noti = numeri(sorgenti) | numeri(extra) | _conteggi(risultati)
-    nomi = {forma for _, forme in _nomi_pdf(f"{testi} {operatore}") for forma in forme}
+    nomi = {forma for _, forme, _ in _nomi_pdf(f"{testi} {operatore}") for forma in forme}
     return Fatti(testi=f"{testi} {operatore}", numeri=noti, file=nomi,
-                 correzioni_viste=any(_correzioni_viste(r) for r in risultati))
+                 correzioni_viste=_correzioni_viste(risultati))
 
 
 def numeri_inventati(risposta: str, f: Fatti) -> list[str]:
@@ -174,8 +192,9 @@ def controlla(risposta: str, f: Fatti, chiamate_nel_turno: list[str]) -> list[Ri
     correzioni affermate o negate senza aver guardato, strumenti descritti invece che chiamati."""
     rilievi = [Rilievo("numero", n) for n in numeri_inventati(risposta, f)]
     visti = set()
-    for ultima, forme in _nomi_pdf(risposta):
-        if not (forme & f.file) and ultima not in visti:
+    for ultima, forme, staccato in _nomi_pdf(risposta):
+        # un «.pdf» staccato che non combacia con nessun file è l'estensione, non un nome
+        if not (forme & f.file) and not staccato and ultima not in visti:
             visti.add(ultima)
             rilievi.append(Rilievo("file", ultima))
     if not f.correzioni_viste:

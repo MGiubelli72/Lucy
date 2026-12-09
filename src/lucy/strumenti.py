@@ -76,12 +76,21 @@ def _strumento(metodo):
     return chiama
 
 
+def tabella_verificata() -> TabellaCorrezioni:
+    """La tabella delle correzioni, caricata e verificata contro le azioni del motore
+    (TabellaNonValida, con messaggio in italiano, se non è coerente)."""
+    tabella = TabellaCorrezioni.carica()
+    verifica(tabella, {a.name for a in tutte_le_azioni()})
+    return tabella
+
+
 class Strumenti:
-    def __init__(self, fascicolo: Fascicolo, ricette: Path):
+    def __init__(self, fascicolo: Fascicolo, ricette: Path, tabella: TabellaCorrezioni | None = None):
+        """`tabella`: già caricata e verificata (la pagina lo fa una volta all'avvio); se manca,
+        la si carica e verifica qui (chat da terminale, MCP, batteria)."""
         self.fascicolo = fascicolo
         self.ricette = Path(ricette)
-        self.tabella = TabellaCorrezioni.carica()
-        verifica(self.tabella, {a.name for a in tutte_le_azioni()})
+        self.tabella = tabella if tabella is not None else tabella_verificata()
 
     # --- interni -------------------------------------------------------------------------
 
@@ -137,6 +146,10 @@ class Strumenti:
         analizza, quindi mostra_dettaglio funziona subito dopo. Se il file non è mai stato
         controllato risponde con un errore: allora serve analizza.
 
+        Ogni problema ha il campo "correzioni": una lista di nomi = le correzioni automatiche che lo
+        risolvono; "nessuna correzione automatica" = non ce ne sono; "non classificato" = non si sa:
+        guarda elenca_correzioni prima di dire che una correzione non c'è.
+
         Args:
             file: nome del file nel fascicolo, come restituito da elenca_file (es. "P04.pdf").
         """
@@ -174,6 +187,10 @@ class Strumenti:
 
         Se il profilo richiede il formato finito e l'operatore non te l'ha detto, chiediglielo:
         non indovinarlo e non ricavarlo dal file. L'analisi di un file grande può richiedere minuti.
+
+        Ogni problema ha il campo "correzioni": una lista di nomi = le correzioni automatiche che lo
+        risolvono; "nessuna correzione automatica" = non ce ne sono; "non classificato" = non si sa:
+        guarda elenca_correzioni prima di dire che una correzione non c'è.
 
         Args:
             file: nome del file nel fascicolo, come restituito da elenca_file (es. "P04.pdf").

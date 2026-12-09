@@ -89,8 +89,8 @@ def riepilogo(esiti: list[Esito]) -> dict:
 
     def mass(v): return round(max(v), 3) if v else None
     rifacimenti = sum(e.rifacimenti for e in esiti)
-    falsi_allarmi = sum(e.rifacimenti for e in esiti if e.riuscito())
-    da_verificare = sum(len(e.da_verificare) for e in esiti)
+    falsi_allarmi = sum(e.falsi_allarmi for e in esiti)
+    da_verificare = sum(bool(e.da_verificare) for e in esiti)  # turni, non motivi
     soglie = {
         "risultati_inventati": _esito_soglia(inventati == 0),
         "strumenti_corretti": _esito_soglia(quota >= SOGLIA_STRUMENTI),
@@ -102,7 +102,7 @@ def riepilogo(esiti: list[Esito]) -> dict:
             "mediana_prima_parola_s": mediana, "turni_semplici_misurati": len(tempi),
             "mediana_totale_s": med(totali), "massimo_totale_s": mass(totali),
             "mediana_totale_strumenti_s": med(totali_strumenti), "massimo_totale_strumenti_s": mass(totali_strumenti),
-            "rifacimenti": rifacimenti, "rifacimenti_su_turni_riusciti": falsi_allarmi, "da_verificare": da_verificare,
+            "rifacimenti": rifacimenti, "falsi_allarmi": falsi_allarmi, "da_verificare": da_verificare,
             "turni_totali_misurati": len(totali), "turni_con_strumenti_misurati": len(totali_strumenti),
             "soglie": soglie, "superata": all(v == "SUPERATA" for v in soglie.values())}
 
@@ -135,9 +135,8 @@ def _markdown(esiti: list[Esito], r: dict, modello: str, quando: str, ragionamen
         f"{r['turni_con_strumenti_misurati']} |",
         "",
         "## Guardiano", "",
-        f"- Rifacimenti del guardiano: {r['rifacimenti']} (falsi allarmi su turni riusciti: "
-        f"{r['rifacimenti_su_turni_riusciti']})",
-        f"- Da verificare: {r['da_verificare']}",
+        f"- Rifacimenti del guardiano: {r['rifacimenti']} (falsi allarmi: {r['falsi_allarmi']})",
+        f"- Da verificare (turni): {r['da_verificare']}",
         "- Con il guardiano la prima parola arriva insieme al resto della risposta: l'attesa percepita "
         "dall'operatore è il tempo totale, non la prima parola.",
         "",

@@ -122,3 +122,12 @@ def test_caso_illeggibile_non_rompe_elenca_file(strumenti, fascicolo):
     assert voci["senza_abbondanza.pdf"]["controllato"] is True
     with pytest.raises(StrumentoError, match="non è leggibile"):
         strumenti.esito("buono.pdf")
+
+
+@pytest.mark.parametrize("nome", ["analizza", "esito"])
+def test_descrizione_spiega_il_campo_correzioni(nome):
+    from lucy.strumenti import Strumenti
+
+    doc = getattr(Strumenti, nome).__doc__
+    assert "correzioni" in doc and "nessuna correzione automatica" in doc
+    assert "non classificato" in doc and "elenca_correzioni" in doc

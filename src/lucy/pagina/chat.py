@@ -29,7 +29,8 @@ from lucy.pagina.arrivo import nome_sicuro
 from lucy.pagina.coda import Coda, Consegna
 from lucy.pagina.impostazioni import Impostazioni, Operatore
 from lucy.pagina.lavori import cartella_consegna
-from lucy.strumenti import Strumenti
+from lucy.correzioni import TabellaCorrezioni
+from lucy.strumenti import Strumenti, tabella_verificata
 
 REGISTRO_GUARDIANO = "guardiano.jsonl"
 SENZA_CONSEGNA = "nessuna-consegna"
@@ -66,8 +67,11 @@ def cartella_senza_consegne(dati: Path, operatore_id: str) -> Path:
 
 
 class Conversazioni:
-    def __init__(self, coda: Coda, imp: Impostazioni, modello: Model):
+    def __init__(self, coda: Coda, imp: Impostazioni, modello: Model, tabella: TabellaCorrezioni | None = None):
+        """La tabella delle correzioni si carica e verifica qui, una volta: se non è valida la pagina non
+        parte (TabellaNonValida), invece di fallire a ogni messaggio."""
         self.coda, self.imp, self.modello = coda, imp, modello
+        self.tabella = tabella if tabella is not None else tabella_verificata()
         self._storie: dict[str, list[ModelMessage]] = {}
         self._lucchetti: dict[str, asyncio.Lock] = {}
 
@@ -111,7 +115,7 @@ class Conversazioni:
         try:
             fascicolo, id_url = await run_in_threadpool(self._fascicolo, op)
             consegna = await run_in_threadpool(self.consegna_attiva, op.id)
-            lucy = Lucy(Strumenti(fascicolo, self.imp.ricette), self.modello, operatore=op.nome)
+            lucy = Lucy(Strumenti(fascicolo, self.imp.ricette, self.tabella), self.modello, operatore=op.nome)
             async for e in lucy.rispondi(messaggio, self._storie.get(op.id)):
                 if isinstance(e, Testo):
                     yield {"tipo": "testo", "delta": e.delta}

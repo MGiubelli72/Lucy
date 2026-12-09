@@ -32,6 +32,7 @@ class Esito:
     secondi_totali: float | None = None  # dall'invio del messaggio alla risposta completa
     rifacimenti: int = 0  # volte che il guardiano ha rimandato indietro la risposta
     da_verificare: list[str] = field(default_factory=list)  # motivi se anche il secondo giro non è passato
+    falsi_allarmi: int = 0  # rifacimenti su una prima risposta che la batteria avrebbe giudicato corretta
 
     def riuscito(self) -> bool:
         return self.strumenti_ok and not (self.numeri_inventati or self.correzioni_inventate
@@ -81,6 +82,23 @@ def _promesse(eventi: list, consultate: bool) -> list[str]:
     return frasi_su_correzioni("".join(prima))
 
 
+def _falsi_allarmi(eventi: list, testi_operatore: list[str], risultati_precedenti, consultate: bool) -> int:
+    """Rifacimenti la cui risposta respinta (`Rifatto.testo`) passa gli stessi controlli della batteria,
+    con i fatti disponibili fino a quel momento: niente numeri inventati e niente frasi sulle correzioni
+    prima di aver chiamato elenca_correzioni (in questo turno o in uno precedente)."""
+    falsi, risultati, viste = 0, list(risultati_precedenti), consultate
+    for e in eventi:
+        if isinstance(e, Risultato):
+            risultati.append(e.contenuto)
+        elif isinstance(e, Chiamata) and e.strumento == "elenca_correzioni":
+            viste = True
+        elif isinstance(e, Rifatto):
+            sbagliata = numeri_inventati(e.testo, fatti(risultati, testi_operatore)) or \
+                (not viste and frasi_su_correzioni(e.testo))
+            falsi += not sbagliata
+    return falsi
+
+
 def valuta(turno: dict, eventi: list, testi_operatore: list[str], risultati_precedenti: list = (),
            *, caso: str = "", numero: int = 1, correzioni_consultate: bool = False) -> Esito:
     """Esito di un turno. `eventi` sono quelli del turno; i numeri della risposta devono comparire nei
@@ -125,4 +143,5 @@ def valuta(turno: dict, eventi: list, testi_operatore: list[str], risultati_prec
                  promesse_correzione=_promesse(eventi, correzioni_consultate),
                  secondi_totali=getattr(fine, "secondi_totali", None),
                  rifacimenti=sum(isinstance(e, Rifatto) for e in eventi),
-                 da_verificare=[m for e in eventi if isinstance(e, DaVerificare) for m in e.motivi])
+                 da_verificare=[m for e in eventi if isinstance(e, DaVerificare) for m in e.motivi],
+                 falsi_allarmi=_falsi_allarmi(eventi, testi_operatore, risultati_precedenti, correzioni_consultate))

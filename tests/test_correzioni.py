@@ -87,3 +87,83 @@ def test_tabella_malformata_errore_chiaro(tmp_path, contenuto):
     p.write_text(contenuto)
     with pytest.raises(TabellaNonValida, match="la tabella delle correzioni"):
         TabellaCorrezioni.carica(p)
+
+
+def test_json_non_valido_messaggio_in_italiano(tmp_path):
+    p = tmp_path / "t.json"
+    p.write_text('{\n  "approvata": true,\n  "problemi": {,}\n}')
+    with pytest.raises(TabellaNonValida) as e:
+        TabellaCorrezioni.carica(p)
+    assert "JSON non valido alla riga 3" in str(e.value)
+    assert "Expecting" not in str(e.value) and "char" not in str(e.value)
+
+
+def test_radice_non_oggetto(tmp_path):
+    p = tmp_path / "t.json"
+    p.write_text("[]")
+    with pytest.raises(TabellaNonValida, match="radice"):
+        TabellaCorrezioni.carica(p)
+
+
+def test_file_mancante_messaggio_in_italiano(tmp_path):
+    with pytest.raises(TabellaNonValida) as e:
+        TabellaCorrezioni.carica(tmp_path / "manca.json")
+    assert "Errno" not in str(e.value) and "No such file" not in str(e.value)
+
+
+def test_strumenti_usa_la_tabella_data(fascicolo, tmp_path, monkeypatch):
+    from lucy import strumenti as modulo
+
+    t = _tabella(tmp_path, True, {"filetti.sottile": []})
+
+    def rotta(cls, percorso=None):
+        raise TabellaNonValida("non deve essere riletta")
+
+    monkeypatch.setattr(modulo.TabellaCorrezioni, "carica", classmethod(rotta))
+    assert modulo.Strumenti(fascicolo, RICETTE, tabella=t).tabella is t
+
+
+def test_server_non_parte_con_tabella_rotta(tmp_path, monkeypatch):
+    from lucy import correzioni
+    from lucy.pagina.impostazioni import Impostazioni
+    from lucy.pagina.server import crea_app
+
+    p = tmp_path / "t.json"
+    p.write_text(json.dumps({"approvata": True, "problemi": {"filetti.sottile": ["azione_che_non_esiste"]}}))
+    monkeypatch.setattr(correzioni, "PERCORSO_PREDEFINITO", p)
+    monkeypatch.setenv("LUCY_MODELLO_FINTO", "1")
+    with pytest.raises(TabellaNonValida, match="azione_che_non_esiste"):
+        crea_app(Impostazioni(dati=tmp_path / "d", ricette=RICETTE))
+
+
+def test_la_pagina_passa_la_tabella_caricata_all_avvio(tmp_path, monkeypatch):
+    from lucy import strumenti as modulo
+    from lucy.pagina.chat import Conversazioni
+    from lucy.pagina.coda import Coda
+    from lucy.pagina.impostazioni import Impostazioni
+
+    imp = Impostazioni(dati=tmp_path / "d", ricette=RICETTE)
+    conv = Conversazioni(Coda(imp.dati), imp, None)
+    assert isinstance(conv.tabella, TabellaCorrezioni)
+    visti = []
+    originale = modulo.Strumenti.__init__
+
+    def init(self, fascicolo, ricette, tabella=None):
+        visti.append(tabella)
+        originale(self, fascicolo, ricette, tabella)
+
+    monkeypatch.setattr(modulo.Strumenti, "__init__", init)
+    import asyncio
+
+    from pydantic_ai.models.function import FunctionModel
+
+    async def stream(messages, info):
+        yield "ok"
+
+    conv.modello = FunctionModel(stream_function=stream)
+
+    async def tutto():
+        return [e async for e in conv.rispondi(imp.operatori[0], "ciao")]
+
+    asyncio.run(tutto())
+    assert visti == [conv.tabella]

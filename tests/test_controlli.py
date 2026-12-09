@@ -132,3 +132,19 @@ def test_unita_senza_maiuscole():
 def test_extra_resta_senza_unita():
     f = fatti([], [], extra="Fascicolo aperto: Ordine 4521.", persona="Abbondanza di 3 mm.")
     assert controlla("Ordine 4521, ci sono 4521 file.", f, []) == []
+
+
+def test_nomi_file_scritti_col_markdown():
+    f = fatti([{"file": [{"nome": "nome_lungo_ROSSO_HR.pdf"}]}], [])
+    for testo in (r"Il file nome\_lungo\_ROSSO\_HR.pdf è a posto.",
+                  "Il file **nome_lungo_ROSSO_HR.pdf** è a posto.",
+                  "Il file `nome_lungo_ROSSO_HR.pdf` è a posto.",
+                  r"Il file **nome\_lungo\_ROSSO\_HR.pdf** è a posto."):
+        assert controlla(testo, f, []) == [], testo
+    assert controlla(r"Il file nome\_lungo\_VERDE\_HR.pdf è a posto.", f, []) == [
+        Rilievo("file", "nome_lungo_VERDE_HR.pdf")]
+
+
+def test_nomi_file_del_fascicolo_con_markdown_nei_fatti():
+    f = fatti([], [r"guarda nome\_lungo\_ROSSO\_HR.pdf"])
+    assert controlla("Il file `nome_lungo_ROSSO_HR.pdf` è a posto.", f, []) == []

@@ -163,13 +163,22 @@ def _correzioni_viste(risultati: list) -> bool:
     return bool(valori) and _NON_CLASSIFICATO not in valori
 
 
+# segni di markdown che possono stare dentro o attorno a un nome di file: «nome\_lungo.pdf», «**x.pdf**», «`x.pdf`»
+_ESCAPE = re.compile(r"\\(.)")
+_SEGNI_MARKDOWN = re.compile(r"[*`]")
+
+
+def _senza_markdown(testo: str) -> str:
+    return _SEGNI_MARKDOWN.sub("", _ESCAPE.sub(r"\1", testo))
+
+
 def _nomi_pdf(testo: str) -> list[tuple[str, set[str], bool]]:
     """Per ogni «...pdf» del testo: l'ultima parola, le forme normalizzate (minuscole, senza spazi) di
     ogni suffisso di parole, così un nome con spazi e uno preceduto da altre parole si riconoscono, e se
     il «.pdf» è staccato dalla parola prima (può essere solo l'estensione: «carica un file .pdf»).
     La forma «.pdf» da sola non è un nome e non entra tra le forme."""
     trovati = []
-    for m in _NOME_PDF.finditer(testo):
+    for m in _NOME_PDF.finditer(_senza_markdown(testo)):
         parole = m.group().split()
         staccato = parole[-1].lower() == ".pdf"
         forme = {"".join(parole[i:]).lower() for i in range(len(parole))} - {".pdf"}

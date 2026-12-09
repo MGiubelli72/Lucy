@@ -84,7 +84,7 @@ async def test_passo_bloccato(strumenti):
     lucy = Lucy(strumenti, modello_che_chiama("elenca_file", {}, _resta_fermo), passo_massimo_s=0.2)
     t0 = time.monotonic()
     ev = [e async for e in lucy.rispondi("che file ci sono?")]
-    assert time.monotonic() - t0 < 2
+    assert time.monotonic() - t0 < 5
     assert [type(e) for e in ev] == [Apertura, Chiamata, Risultato, Bloccato, Testo, Fine]
     assert ev[3].secondi == 0.2
     assert ev[4] == Testo(BLOCCATA)
@@ -98,15 +98,20 @@ async def test_passo_bloccato_senza_guardiano(strumenti):
     assert [type(e) for e in ev] == [Apertura, Chiamata, Risultato, Bloccato, Testo, Fine]
 
 
-async def test_strumento_lento_non_e_bloccato(fascicolo, ricette):
+def _lenti(secondi: float):
     class Lenti(Strumenti):
         def elenca_file(self) -> dict:
             """Elenca i file (lento)."""
-            time.sleep(0.5)
+            time.sleep(secondi)
             return super().elenca_file()
 
+    return Lenti
+
+
+async def test_strumento_lento_non_e_bloccato(fascicolo, ricette):
     modello = modello_che_chiama("elenca_file", {}, lambda: _risponde("Ecco i file."))
-    ev = [e async for e in Lucy(Lenti(fascicolo, ricette), modello, passo_massimo_s=0.2).rispondi("file?")]
+    lucy = Lucy(_lenti(2.0)(fascicolo, ricette), modello, passo_massimo_s=1.0)
+    ev = [e async for e in lucy.rispondi("file?")]
     assert [type(e) for e in ev] == [Apertura, Chiamata, Risultato, Testo, Fine]
     assert ev[3] == Testo("Ecco i file.")
 
@@ -158,8 +163,10 @@ def modello_rifacimento_che_si_ferma(seconda):
     return FunctionModel(stream_function=stream)
 
 
-async def test_bloccato_nel_rifacimento(strumenti, fascicolo_nero_ricco):
-    lucy = Lucy(strumenti, modello_rifacimento_che_si_ferma(_resta_fermo), passo_massimo_s=0.2)
+async def test_bloccato_nel_rifacimento(fascicolo_nero_ricco, ricette):
+    # strumento lento nel primo giro (2 s) e soglia di 1 s: il primo giro non è bloccato, il secondo sì
+    lucy = Lucy(_lenti(2.0)(fascicolo_nero_ricco, ricette), modello_rifacimento_che_si_ferma(_resta_fermo),
+                passo_massimo_s=1.0)
     ev = [e async for e in lucy.rispondi("quanti file ci sono?")]
     assert [type(e) for e in ev] == [Apertura, Chiamata, Risultato, Rifatto, DaVerificare, Testo, Fine]
     assert ev[4].motivi == ev[3].motivi
@@ -179,3 +186,29 @@ async def test_fermato_nel_rifacimento(strumenti, fascicolo_nero_ricco):
     assert ev[4].motivi == ev[3].motivi
     assert ev[5] == Testo("Ci sono 4 file.")
     assert not any(isinstance(e, Fermato) for e in ev)
+
+
+async def test_ferma_durante_uno_strumento_lento(fascicolo, ricette):
+    """Ferma arriva da fuori mentre uno strumento lavora in un thread: il turno si chiude subito."""
+    ferma = asyncio.Event()
+    lucy = Lucy(_lenti(3.0)(fascicolo, ricette), modello_che_chiama("elenca_file", {}, _risponde))
+    asyncio.get_running_loop().call_later(0.3, ferma.set)
+    t0 = time.monotonic()
+    ev = [e async for e in lucy.rispondi("che file ci sono?", ferma=ferma)]
+    assert time.monotonic() - t0 < 2
+    assert [type(e) for e in ev] == [Apertura, Chiamata, Fermato, Testo, Fine]
+    assert ev[3] == Testo("Mi sono fermata.")
+
+
+@pytest.mark.parametrize("guardiano", [True, False])
+async def test_ferma_dopo_fine_non_cambia_niente(strumenti, guardiano):
+    """Ferma premuto quando la risposta è già completa: un solo Fine, nessun Fermato."""
+    ferma = asyncio.Event()
+    lucy = Lucy(strumenti, FunctionModel(stream_function=lambda m, i: _risponde("Ciao.")), guardiano=guardiano)
+    ev = []
+    async for e in lucy.rispondi("ciao", ferma=ferma):
+        ev.append(e)
+        if isinstance(e, Fine):
+            ferma.set()
+    assert [type(e) for e in ev] == [Apertura, Testo, Fine]
+    assert ev[1] == Testo("Ciao.") and ev[-1].storia

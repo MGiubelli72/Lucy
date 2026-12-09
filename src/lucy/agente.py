@@ -316,6 +316,7 @@ class Lucy:
                                 yield Immagine(img.get("file", ""), img.get("didascalia", ""))
                         elif isinstance(e, AgentRunResultEvent):
                             yield Fine(e.result.all_messages(), None)
+                            break  # risposta completa: un Ferma arrivato dopo non la tocca più
                 finally:
                     # anche se il compito di chi legge è annullato da fuori (browser staccato): l'attesa
                     # pendente si annulla prima che l'uscita da `async with` chiuda il flusso

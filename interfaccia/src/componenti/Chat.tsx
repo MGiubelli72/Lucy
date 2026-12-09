@@ -9,8 +9,7 @@ export interface AvvisoCaricamento {
 
 type Messaggio =
   | { tipo: 'operatore'; testo: string }
-  | { tipo: 'lucy'; testo: string }
-  | { tipo: 'strumento'; nome: string }
+  | { tipo: 'lucy'; testo: string; soloApertura?: boolean }
   | { tipo: 'immagine'; url: string; didascalia: string }
   | { tipo: 'errore'; testo: string }
   | { tipo: 'avviso'; righe: string[] }
@@ -21,6 +20,10 @@ interface Props {
   consegna: Consegna | null
   avviso: AvvisoCaricamento | null
   invia: (testo: string) => AsyncGenerator<EventoChat>
+  /** Chiede al server di fermare la risposta in corso. */
+  ferma: () => Promise<void>
+  /** Secondi senza eventi dopo i quali la riga di stato dice che Lucy sta ancora lavorando. */
+  confermaSecondi: number
   onFile: (file: File[]) => void
   /** Quanti file si stanno caricando adesso (0 = nessun caricamento in corso). */
   inCaricamento?: number
@@ -45,32 +48,47 @@ function Ingrandita({ url, didascalia, onChiudi }: { url: string; didascalia: st
   )
 }
 
-/** Riga «sta pensando»: i secondi contano dal montaggio; cambiando `key` l'attesa riparte da 0. */
-function Pensando({ nome }: { nome: string }) {
+const FRASE_INIZIALE = 'Ci penso…'
+const FRASE_CONFERMA = 'Ci sto ancora lavorando…'
+
+/**
+ * La riga di stato unica sotto il messaggio in corso: frase, secondi dall'invio e pulsante Ferma.
+ * `evento` cambia a ogni evento ricevuto: riparte il conto per la conferma periodica.
+ */
+function RigaStato({ frase, inizio, evento, confermaSecondi, onFerma }: {
+  frase: string; inizio: number; evento: number; confermaSecondi: number; onFerma: () => void
+}) {
   const [secondi, setSecondi] = useState(0)
+  const [conferma, setConferma] = useState(false)
+  const [fermando, setFermando] = useState(false)
   useEffect(() => {
-    const inizio = Date.now()
     const t = setInterval(() => setSecondi(Math.floor((Date.now() - inizio) / 1000)), 1000)
     return () => clearInterval(t)
-  }, [])
+  }, [inizio])
+  useEffect(() => {
+    setConferma(false)
+    const t = setTimeout(() => setConferma(true), confermaSecondi * 1000)
+    return () => clearTimeout(t)
+  }, [evento, confermaSecondi])
   return (
-    <div className="riga-pensando" role="status" aria-live="polite">
-      {nome} sta pensando…{' '}
-      <span className="pensando-secondi" aria-hidden="true">{secondi} s</span>
+    <div className="riga-stato" role="status" aria-live="polite">
+      <span>{conferma ? FRASE_CONFERMA : frase}</span>
+      <span className="stato-secondi" aria-hidden="true">{secondi} s</span>
+      <button type="button" className="pulsante-ferma" disabled={fermando}
+        onClick={() => { setFermando(true); onFerma() }}>Ferma</button>
     </div>
   )
 }
 
-export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCaricamento = 0 }: Props) {
+export function Chat({ nomeAssistente, consegna, avviso, invia, ferma, confermaSecondi, onFile, inCaricamento = 0 }: Props) {
   const [messaggi, setMessaggi] = useState<Messaggio[]>([])
   const [testo, setTesto] = useState('')
   const [risponde, setRisponde] = useState(false)
   const [aperta, setAperta] = useState<{ url: string; didascalia: string } | null>(null)
   const elenco = useRef<HTMLDivElement>(null)
   const sceltaFile = useRef<HTMLInputElement>(null)
-  const [attesa, setAttesa] = useState<number | null>(null) // id dell'attesa corrente (null = non si aspetta il modello)
-  const contaAttese = useRef(0)
-  const nuovaAttesa = () => setAttesa(++contaAttese.current)
+  // Riga di stato: null = non si aspetta il modello. `evento` cresce a ogni evento ricevuto.
+  const [stato, setStato] = useState<{ frase: string; inizio: number; evento: number } | null>(null)
   const inCorso = useRef(false) // blocco sincrono: due Invio ravvicinati non partono entrambi
 
   useEffect(() => {
@@ -83,18 +101,20 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCarica
   }, [messaggi])
 
   const applica = (ev: EventoChat) => {
-    if (ev.tipo === 'testo') setAttesa(null)
-    else if (ev.tipo === 'strumento') nuovaAttesa()
-    else if (ev.tipo === 'fine' || ev.tipo === 'errore') setAttesa(null)
+    if (ev.tipo === 'fine' || ev.tipo === 'errore') setStato(null)
+    else setStato((s) => s && { ...s, frase: ev.tipo === 'strumento' ? ev.frase : s.frase, evento: s.evento + 1 })
     setMessaggi((m) => {
+      const ultimo = m[m.length - 1]
       switch (ev.tipo) {
+        case 'apertura':
+          return [...m, { tipo: 'lucy', testo: ev.testo, soloApertura: true }]
         case 'testo': {
-          const ultimo = m[m.length - 1]
-          if (ultimo?.tipo === 'lucy') return [...m.slice(0, -1), { tipo: 'lucy', testo: ultimo.testo + ev.delta }]
+          if (ultimo?.tipo === 'lucy') {
+            const sep = ultimo.soloApertura ? '\n\n' : ''
+            return [...m.slice(0, -1), { tipo: 'lucy', testo: ultimo.testo + sep + ev.delta }]
+          }
           return [...m, { tipo: 'lucy', testo: ev.delta }]
         }
-        case 'strumento':
-          return [...m, { tipo: 'strumento', nome: ev.nome }]
         case 'immagine':
           return [...m, { tipo: 'immagine', url: ev.url, didascalia: ev.didascalia }]
         case 'da_verificare':
@@ -107,12 +127,17 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCarica
     })
   }
 
+  const fermaRisposta = () => {
+    // Il 404 (turno già finito) è già ignorato in api.ts; qualunque altro errore non deve rompere la chat.
+    ferma().catch(() => {})
+  }
+
   const manda = async () => {
     const t = testo.trim()
     if (!t || inCorso.current) return
     inCorso.current = true
     setRisponde(true)
-    nuovaAttesa()
+    setStato({ frase: FRASE_INIZIALE, inizio: Date.now(), evento: 0 })
     setTesto('')
     setMessaggi((m) => [...m, { tipo: 'operatore', testo: t }])
     try {
@@ -127,7 +152,7 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCarica
     } finally {
       inCorso.current = false
       setRisponde(false)
-      setAttesa(null)
+      setStato(null)
     }
   }
 
@@ -156,8 +181,6 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCarica
               return <div key={i} className="messaggio messaggio-operatore">{m.testo}</div>
             case 'lucy':
               return <div key={i} className="messaggio messaggio-lucy"><Markdown testo={m.testo} /></div>
-            case 'strumento':
-              return <div key={i} className="riga-strumento">⚙ {m.nome}</div>
             case 'immagine':
               return (
                 <button key={i} type="button" className="immagine-chat" aria-label={`Ingrandisci: ${m.didascalia || 'immagine'}`}
@@ -176,7 +199,10 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCarica
               )
           }
         })}
-        {attesa !== null && <Pensando key={attesa} nome={nomeAssistente} />}
+        {stato && (
+          <RigaStato frase={stato.frase} inizio={stato.inizio} evento={stato.evento}
+            confermaSecondi={confermaSecondi} onFerma={fermaRisposta} />
+        )}
         {inCaricamento > 0 && (
           <div className="riga-caricamento" role="status">
             {inCaricamento === 1 ? 'Caricamento di 1 file…' : `Caricamento di ${inCaricamento} file…`}

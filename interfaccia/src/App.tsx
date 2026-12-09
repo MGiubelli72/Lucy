@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { carica, configurazione, ErroreApi, esci as esciDalServer, inviaMessaggio, io, scegliOperatore, type Configurazione, type Operatore, type Rifiutato } from './api'
+import { carica, configurazione, ErroreApi, esci as esciDalServer, ferma, inviaMessaggio, io, scegliOperatore, type Configurazione, type Operatore, type Rifiutato } from './api'
 import { useCoda } from './coda'
 import { dividi, type Filtro } from './colonne'
 import { Chat, type AvvisoCaricamento } from './componenti/Chat'
@@ -62,6 +62,8 @@ function Pagina({ config, operatore, esci }: {
           avviso={avviso}
           inCaricamento={inCaricamento}
           invia={inviaMessaggio}
+          ferma={ferma}
+          confermaSecondi={config.conferma_secondi}
           onFile={(fs) => caricaElementi(fs.map((f) => ({ file: f, percorso: f.name })))}
         />
         <DaGestire file={colonne.daGestire} filtro={filtro} />

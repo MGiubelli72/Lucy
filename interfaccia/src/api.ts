@@ -36,6 +36,7 @@ export interface Configurazione {
   operatori: Operatore[]
   limite_mb: number
   limite_totale_mb: number
+  conferma_secondi: number
 }
 
 export interface StatoCoda {
@@ -134,8 +135,11 @@ export function carica(elementi: ElementoCarica[]): Promise<EsitoCarica> {
 
 // Eventi SSE di /api/chat (evento «chat», dati JSON con `tipo`), come in lucy/pagina/chat.py.
 export type EventoChat =
+  | { tipo: 'apertura'; testo: string }
   | { tipo: 'testo'; delta: string }
-  | { tipo: 'strumento'; nome: string }
+  | { tipo: 'strumento'; nome: string; frase: string }
+  | { tipo: 'fermato' }
+  | { tipo: 'bloccato' }
   | { tipo: 'immagine'; url: string; didascalia: string }
   | { tipo: 'da_verificare'; motivi: string[] }
   | { tipo: 'errore'; messaggio: string }
@@ -203,4 +207,14 @@ export async function* inviaMessaggio(testo: string): AsyncGenerator<EventoChat>
     throw new ErroreApi(r.status, messaggio)
   }
   yield* leggiFlusso(r)
+}
+
+/** Chiede al server di fermare la risposta in corso. Il 404 («nessuna risposta in corso») non è un errore: il turno può essere appena finito. */
+export async function ferma(): Promise<void> {
+  try {
+    await chiama<{ fermato: boolean }>('/api/chat/ferma', { method: 'POST' })
+  } catch (e) {
+    if (e instanceof ErroreApi && e.stato === 404) return
+    throw e
+  }
 }

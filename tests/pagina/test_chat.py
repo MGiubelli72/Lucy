@@ -1,8 +1,11 @@
 import asyncio
 import json
+import threading
+import time
 from datetime import datetime
 
 import pytest
+from fastapi.testclient import TestClient
 from pydantic_ai.messages import ToolReturnPart, UserPromptPart
 from pydantic_ai.models.function import DeltaToolCall, FunctionModel
 from pydantic_ai.exceptions import ModelAPIError
@@ -11,6 +14,7 @@ from lucy.pagina.chat import Conversazioni
 from lucy.pagina.coda import Coda
 from lucy.pagina.impostazioni import Impostazioni
 from lucy.prova.pdf_sintetici import pagina
+from lucy.strumenti import Strumenti
 from .test_server import BASE, app, client, entra  # noqa: F401 (fixture)
 
 pytestmark = pytest.mark.anyio
@@ -101,7 +105,7 @@ async def test_fascicolo_e_ultima_consegna(coda, imp, op1, op2):
     conv = conversazioni(coda, imp, chiama_poi_rispondi("elenca_file", {}, visti=visti))
     assert conv.consegna_attiva(op1.id).operatore == op1.id
     ev = await tutti(conv, op1, "che file ho?")
-    assert ev[-1] == {"tipo": "fine"} and {"tipo": "strumento", "nome": "elenca_file"} in ev
+    assert ev[-1] == {"tipo": "fine"} and any(e["tipo"] == "strumento" and e["nome"] == "elenca_file" for e in ev)
     testo = json.dumps(visti, ensure_ascii=False)
     assert "nuovo.pdf" in testo and "vecchio.pdf" not in testo and "altrui.pdf" not in testo
     assert all("contenuto" not in e and "file" not in e for e in ev)  # nessun risultato al browser
@@ -161,7 +165,8 @@ def chiama_poi_dorme(secondi):
 async def test_lock_rilasciato_se_il_flusso_si_chiude(coda, imp, op1):
     conv = conversazioni(coda, imp, chiama_poi_dorme(10))
     gen = conv.rispondi(op1, "ciao")
-    assert (await anext(gen)) == {"tipo": "strumento", "nome": "elenca_file"}
+    assert (await anext(gen))["tipo"] == "apertura"
+    assert (await anext(gen)) == {"tipo": "strumento", "nome": "elenca_file", "frase": "Guardo i file del fascicolo…"}
     assert conv.occupato(op1.id)
     await gen.aclose()
     assert not conv.occupato(op1.id)
@@ -178,8 +183,8 @@ async def test_chat_da_verificare_e_registro(coda, imp, op1):
     k = coda.nuova_consegna("Prova", op1.id)
     ev = await tutti(conversazioni(coda, imp, modello_sbaglia_sempre()), op1, "quanti file ci sono?")
     tipi = [e["tipo"] for e in ev]
-    assert tipi == ["da_verificare", "testo", "fine"]  # Rifatto non arriva alla pagina
-    assert ev[0]["motivi"] and "47" in ev[0]["motivi"][0]
+    assert tipi == ["apertura", "da_verificare", "testo", "fine"]  # Rifatto non arriva alla pagina
+    assert ev[1]["motivi"] and "47" in ev[1]["motivi"][0]
     righe = (imp.dati / "guardiano.jsonl").read_text(encoding="utf-8").splitlines()
     registro = [json.loads(r) for r in righe]
     assert [r["evento"] for r in registro] == ["rifatto", "da_verificare"]
@@ -199,7 +204,7 @@ async def test_registro_non_scrivibile_non_ferma_la_chat(coda, imp, op1):
     imp.dati.mkdir(parents=True, exist_ok=True)
     (imp.dati / "guardiano.jsonl").mkdir()  # aprirlo in append dà errore
     ev = await tutti(conversazioni(coda, imp, modello_sbaglia_sempre()), op1, "quanti file ci sono?")
-    assert [e["tipo"] for e in ev] == ["da_verificare", "testo", "fine"]
+    assert [e["tipo"] for e in ev] == ["apertura", "da_verificare", "testo", "fine"]
 
 
 def test_chat_senza_operatore_401(app, client):
@@ -384,3 +389,140 @@ async def test_http_dopo_il_distacco_del_browser_si_puo_riscrivere(app):
     await seconda.avvia()
     await asyncio.wait_for(seconda.compito, 5)
     assert seconda.stato == 200
+
+
+# --- piano 2, task 3: frasi di stato, Ferma, tempi ---------------------------------------
+
+def dati_chat(client, messaggio="ciao"):
+    return [json.loads(e["data"]) for e in leggi_chat(client, messaggio)]
+
+
+def test_sse_apertura_per_prima(client):
+    entra(client, "op1")
+    dati = dati_chat(client)
+    assert dati[0]["tipo"] == "apertura" and dati[0]["testo"] and dati[-1] == {"tipo": "fine"}
+
+
+def test_sse_strumento_con_frase(app, client, imp):
+    entra(client, "op1")
+    k = app.state.coda.nuova_consegna("Prova", "op1")
+    pagina(imp.dati / "consegne" / k.id / "originali" / "P04.pdf", (500, 700))
+    app.state.conversazioni.modello = FunctionModel(
+        stream_function=chiama_poi_rispondi("analizza", {"file": "P04.pdf"}, "Controllato."))
+    strumenti = [d for d in dati_chat(client) if d["tipo"] == "strumento"]
+    assert strumenti == [{"tipo": "strumento", "nome": "analizza", "frase": "Verifico P04.pdf…"}]
+
+
+def test_aperture_diverse_per_lo_stesso_operatore(client):
+    entra(client, "op1")
+    prime = [dati_chat(client)[0]["testo"] for _ in range(2)]
+    assert prime[0] != prime[1]
+
+
+@pytest.fixture
+def strumento_lento(monkeypatch):
+    """elenca_file resta appeso in un thread finché il test non lo libera."""
+    via = threading.Event()
+    monkeypatch.setattr(Strumenti, "elenca_file", lambda self: via.wait(30) and {"file": []})
+    yield via
+    via.set()
+
+
+def _aspetta(condizione, secondi=10):
+    fine = time.monotonic() + secondi
+    while not condizione():
+        assert time.monotonic() < fine, "condizione non raggiunta"
+        time.sleep(0.02)
+
+
+def test_ferma_chiude_il_turno_e_libera_il_lucchetto(app, client, strumento_lento):
+    entra(client, "op1")
+    app.state.conversazioni.modello = FunctionModel(stream_function=chiama_poi_dorme(0))
+    risultato = {}
+
+    def flusso():
+        risultato["dati"] = dati_chat(client)
+
+    t = threading.Thread(target=flusso)
+    t.start()
+    _aspetta(lambda: app.state.conversazioni.occupato("op1"))
+    time.sleep(0.5)  # il modello ha chiamato lo strumento, che è appeso
+    r = client.post("/api/chat/ferma")
+    assert r.status_code == 200 and r.json() == {"fermato": True}
+    t.join(10)
+    assert not t.is_alive()
+    tipi = [d["tipo"] for d in risultato["dati"]]
+    assert tipi[0] == "apertura" and tipi[-3:] == ["fermato", "testo", "fine"]
+    assert risultato["dati"][-2]["delta"] == "Mi sono fermata."
+    _aspetta(lambda: not app.state.conversazioni.occupato("op1"))
+    strumento_lento.set()  # il risultato tardivo non produce altro
+    app.state.conversazioni.modello = FunctionModel(stream_function=_risposta_ok)
+    assert dati_chat(client)[-1] == {"tipo": "fine"}  # niente 409
+    registro = [json.loads(r) for r in (imp_dati(app) / "guardiano.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["evento"] for r in registro] == ["fermato"] and registro[0]["motivi"] == []
+
+
+async def _risposta_ok(messages, info):
+    yield "ok"
+
+
+def imp_dati(app):
+    return app.state.impostazioni.dati
+
+
+def test_ferma_senza_turno_404_e_il_turno_dopo_non_si_ferma(client):
+    entra(client, "op1")
+    r = client.post("/api/chat/ferma")
+    assert r.status_code == 404 and r.json() == {"errore": "nessuna risposta in corso"}
+    dati = dati_chat(client)
+    assert "fermato" not in [d["tipo"] for d in dati] and dati[-1] == {"tipo": "fine"}
+    assert client.post("/api/chat/ferma").status_code == 404  # finito il turno, di nuovo nessuna risposta
+
+
+def test_ferma_senza_operatore_401(client):
+    assert client.post("/api/chat/ferma").status_code == 401
+
+
+def test_ferma_da_altra_scheda(app, client, strumento_lento):
+    entra(client, "op1")
+    app.state.conversazioni.modello = FunctionModel(stream_function=chiama_poi_dorme(0))
+    risultato = {}
+    t = threading.Thread(target=lambda: risultato.update(dati=dati_chat(client)))
+    t.start()
+    _aspetta(lambda: app.state.conversazioni.occupato("op1"))
+    time.sleep(0.5)
+    with TestClient(app, base_url=BASE) as altra:  # seconda scheda, stesso cookie
+        altra.cookies.set("operatore", "op1")
+        assert altra.post("/api/chat/ferma").status_code == 200
+    t.join(10)
+    assert not t.is_alive() and risultato["dati"][-1] == {"tipo": "fine"}
+    assert "fermato" in [d["tipo"] for d in risultato["dati"]]
+
+
+async def test_bloccato_nel_registro(coda, imp, op1):
+    imp.passo_massimo_secondi = 1
+
+    async def muto(messages, info):
+        await asyncio.sleep(30)
+        yield "mai"
+
+    ev = await tutti(conversazioni(coda, imp, muto), op1, "ciao")
+    assert [e["tipo"] for e in ev] == ["apertura", "bloccato", "testo", "fine"]
+    registro = [json.loads(r) for r in (imp.dati / "guardiano.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["evento"] for r in registro] == ["bloccato"]
+    assert registro[0]["motivi"] == ["nessuna risposta dal modello per 1 s"]
+
+
+def test_configurazione_conferma_secondi(client, monkeypatch):
+    assert client.get("/api/configurazione").json()["conferma_secondi"] == 30
+    monkeypatch.delenv("LUCY_CONFERMA_SECONDI", raising=False)
+    i = Impostazioni.da_ambiente()
+    assert (i.conferma_secondi, i.passo_massimo_secondi, i.file_massimo_secondi) == (30, 180, 600)
+    monkeypatch.setenv("LUCY_CONFERMA_SECONDI", "5")
+    monkeypatch.setenv("LUCY_PASSO_MASSIMO_SECONDI", "7")
+    monkeypatch.setenv("LUCY_FILE_MASSIMO_SECONDI", "9")
+    i = Impostazioni.da_ambiente()
+    assert (i.conferma_secondi, i.passo_massimo_secondi, i.file_massimo_secondi) == (5, 7, 9)
+    monkeypatch.setenv("LUCY_CONFERMA_SECONDI", "0")
+    with pytest.raises(ValueError, match="LUCY_CONFERMA_SECONDI"):
+        Impostazioni.da_ambiente()

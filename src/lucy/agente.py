@@ -227,10 +227,10 @@ def _fatti_della_storia(storia: list[ModelMessage] | None) -> tuple[list, list[s
 
 class Lucy:
     def __init__(self, strumenti: Strumenti, modello: Model, operatore: str = "operatore",
-                 guardiano: bool = True, passo_massimo_s: float = 180.0):
+                 guardiano: bool = True, passo_massimo_s: float = 180.0, turno_iniziale: int = 0):
         self.strumenti = strumenti
         self.passo_massimo_s = passo_massimo_s  # silenzio massimo del modello senza strumenti in corso
-        self._turni = 0  # sceglie la frase di apertura
+        self._turni = turno_iniziale  # sceglie la frase di apertura (la pagina ne tiene il conto per operatore)
         self.modello = modello
         self.guardiano = guardiano
         variabile = f"Stai parlando con {operatore}. Fascicolo aperto: {strumenti.fascicolo.nome}."

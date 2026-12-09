@@ -251,38 +251,50 @@ class Lucy:
         """Un giro dell'agente: gli eventi grezzi, con i Testo a pezzi. `Fine` qui porta solo la storia:
         i tempi li mette `rispondi`. `segna()` è chiamata alla prima uscita del modello.
 
-        Ogni evento si aspetta insieme a `ferma` e a un timeout di `passo_massimo_s`, che non corre mentre
-        uno strumento è in esecuzione (tra la sua Chiamata e il suo Risultato). Allo stop o alla scadenza
-        il flusso del modello si chiude (pydantic_ai cancella il proprio compito) e il giro finisce con
-        `_Interrotto`. In `controllati` vanno i file di `analizza`/`esito` riusciti."""
+        Il passo bloccato è una scadenza a orologio (`passo_massimo_s`) che riparte solo all'avvio del giro,
+        a ogni Chiamata e a ogni Risultato di uno strumento: il testo e il ragionamento in streaming non la
+        spostano, così anche un modello che genera per sempre viene fermato. Mentre uno strumento è in
+        esecuzione (tra la sua Chiamata e il suo Risultato) la scadenza non corre. Ogni evento si aspetta
+        insieme a `ferma` e al tempo che resta. Allo stop o alla scadenza il flusso del modello si chiude
+        (pydantic_ai cancella il proprio compito) e il giro finisce con `_Interrotto`. In `controllati` vanno
+        i file di `analizza`/`esito` riusciti."""
         interrotto: _Interrotto | None = None
         try:
             async with self._agente.run_stream_events(messaggio, message_history=storia) as eventi:
                 in_corso: dict[str, str | None] = {}  # tool_call_id → file (per analizza/esito)
                 fermo = asyncio.ensure_future(ferma.wait()) if ferma is not None else None
                 prossimo: asyncio.Future | None = None
+                scadenza = time.monotonic() + self.passo_massimo_s
                 try:
                     while True:
                         if ferma is not None and ferma.is_set():
                             interrotto = _Interrotto(True, 0.0)
                             break
+                        limite = None if in_corso else max(0.0, scadenza - time.monotonic())
+                        if limite == 0.0:  # scaduto mentre arrivavano eventi (testo, ragionamento)
+                            interrotto = _Interrotto(False, self.passo_massimo_s)
+                            break
                         prossimo = asyncio.ensure_future(eventi.__anext__())
-                        limite = None if in_corso else self.passo_massimo_s
                         fatte, _ = await asyncio.wait({prossimo} | ({fermo} if fermo else set()), timeout=limite,
                                                       return_when=asyncio.FIRST_COMPLETED)
                         if prossimo not in fatte or (fermo is not None and fermo in fatte):
                             prossimo.cancel()
                             await asyncio.gather(prossimo, return_exceptions=True)
-                            interrotto = _Interrotto(fermo is not None and fermo in fatte, limite or 0.0)
+                            fermato = fermo is not None and fermo in fatte
+                            interrotto = _Interrotto(fermato, 0.0 if fermato else self.passo_massimo_s)
                             break
                         try:
                             e = prossimo.result()
                         except StopAsyncIteration:
                             break
-                        if isinstance(e, (PartStartEvent, PartDeltaEvent)):
+                        if isinstance(e, (FunctionToolCallEvent, FunctionToolResultEvent)):
+                            scadenza = time.monotonic() + self.passo_massimo_s
+                        elif isinstance(e, (PartStartEvent, PartDeltaEvent)) and in_corso:
                             # il modello scrive solo dopo che tutti gli strumenti hanno finito: un Risultato
-                            # mancante non deve spegnere per sempre il controllo del passo bloccato
+                            # mancante non deve spegnere per sempre il controllo del passo bloccato; vale
+                            # come il Risultato che non è arrivato (il conto riparte da qui)
                             in_corso.clear()
+                            scadenza = time.monotonic() + self.passo_massimo_s
                         if isinstance(e, PartStartEvent) and isinstance(e.part, TextPart):
                             yield _NuovaParte()
                             if not e.part.content:

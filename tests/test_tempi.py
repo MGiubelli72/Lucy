@@ -212,3 +212,44 @@ async def test_ferma_dopo_fine_non_cambia_niente(strumenti, guardiano):
             ferma.set()
     assert [type(e) for e in ev] == [Apertura, Testo, Fine]
     assert ev[1] == Testo("Ciao.") and ev[-1].storia
+
+
+# --- passo bloccato: il testo in streaming non azzera il conto (I1) ---------------------------
+
+async def _scrive_per_sempre(messages, info):
+    while True:
+        await asyncio.sleep(0.05)
+        yield "bla "
+
+
+@pytest.mark.parametrize("guardiano", [True, False])
+async def test_generazione_infinita_e_bloccata(strumenti, guardiano):
+    """Un modello che scrive per sempre senza chiamare strumenti va fermato come passo bloccato."""
+    lucy = Lucy(strumenti, FunctionModel(stream_function=_scrive_per_sempre), guardiano=guardiano,
+                passo_massimo_s=0.3)
+    t0 = time.monotonic()
+    ev = [e async for e in lucy.rispondi("scrivi")]
+    assert time.monotonic() - t0 < 1.0
+    assert [type(e) for e in ev][-3:] == [Bloccato, Testo, Fine]
+    assert ev[-3] == Bloccato(0.3) and ev[-2] == Testo(BLOCCATA)
+
+
+async def test_strumenti_frequenti_non_bloccano(strumenti):
+    """Uno strumento ogni 0,2 s con passo di 0,3 s, per più di 1 s: ogni strumento fa ripartire il conto."""
+    chiamate = 7
+
+    async def stream(messages, info):
+        fatti = sum(isinstance(p, ToolReturnPart) for m in messages for p in m.parts)
+        await asyncio.sleep(0.2)
+        if fatti < chiamate:
+            yield {0: DeltaToolCall(name="elenca_file", json_args="{}")}
+        else:
+            yield "Fatto."
+
+    lucy = Lucy(strumenti, FunctionModel(stream_function=stream), passo_massimo_s=0.3)
+    t0 = time.monotonic()
+    ev = [e async for e in lucy.rispondi("file?")]
+    assert time.monotonic() - t0 > 1.0
+    assert not any(isinstance(e, Bloccato) for e in ev)
+    assert sum(isinstance(e, Chiamata) for e in ev) == chiamate
+    assert ev[-2] == Testo("Fatto.") and isinstance(ev[-1], Fine)

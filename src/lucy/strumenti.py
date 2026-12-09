@@ -143,7 +143,7 @@ class Strumenti:
         self._percorso(file)  # il file deve esistere nel fascicolo
         try:
             caso = self.fascicolo.caso(file)
-            r = riassunto_caso(caso) if caso is not None else None
+            r = riassunto_caso(caso, tabella=self.tabella) if caso is not None else None
         except Exception as e:  # noqa: BLE001
             raise StrumentoError(f"il controllo salvato per {file!r} non è leggibile ({type(e).__name__}): "
                                  "rifallo con analizza, chiedendo all'operatore profilo e, se serve, formato "

@@ -63,3 +63,27 @@ def test_esito_e_analizza_hanno_correzioni(strumenti):
     r = strumenti.analizza("senza_abbondanza.pdf", "grande_formato", larghezza_mm=W, altezza_mm=H)
     assert r["problemi"] and all(p["correzioni"] == "non classificato" for p in r["problemi"])
     assert all("correzioni" in p for p in strumenti.esito("senza_abbondanza.pdf")["problemi"])
+
+
+def test_esito_e_analizza_allineati_con_tabella_approvata(fascicolo, tmp_path, monkeypatch):
+    from lucy import strumenti as modulo
+
+    t = _tabella(tmp_path, True, {"abbondanza.bleedbox_insufficiente": ["rinomina_tinte_taglio"],
+                                  "abbondanza.contenuto_mancante": [],
+                                  "abbondanza.formato_non_definito": []})
+    monkeypatch.setattr(modulo.TabellaCorrezioni, "carica", classmethod(lambda cls, percorso=None: t))
+    s = modulo.Strumenti(fascicolo, RICETTE)
+    da_analizza = s.analizza("senza_abbondanza.pdf", "grande_formato", larghezza_mm=W, altezza_mm=H)["problemi"]
+    da_esito = s.esito("senza_abbondanza.pdf")["problemi"]
+    valori = [p["correzioni"] for p in da_analizza]
+    assert valori == [p["correzioni"] for p in da_esito]
+    assert any(v == "nessuna correzione automatica" or v == ["rinomina_tinte_taglio"] for v in valori)
+
+
+@pytest.mark.parametrize("contenuto", ["{non json", '{"approvata": true, "problemi": [1, 2]}',
+                                       '{"approvata": true, "problemi": {"a": "x"}}', "[]"])
+def test_tabella_malformata_errore_chiaro(tmp_path, contenuto):
+    p = tmp_path / "t.json"
+    p.write_text(contenuto)
+    with pytest.raises(TabellaNonValida, match="la tabella delle correzioni"):
+        TabellaCorrezioni.carica(p)

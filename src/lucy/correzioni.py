@@ -27,9 +27,17 @@ class TabellaCorrezioni:
 
     @classmethod
     def carica(cls, percorso: Path | None = None) -> TabellaCorrezioni:
-        dati = json.loads(Path(percorso or PERCORSO_PREDEFINITO).read_text(encoding="utf-8"))
-        return cls(approvata=dati.get("approvata") is True,
-                   problemi={codice: list(azioni) for codice, azioni in dati.get("problemi", {}).items()})
+        percorso = Path(percorso or PERCORSO_PREDEFINITO)
+        try:
+            dati = json.loads(percorso.read_text(encoding="utf-8"))
+            problemi = dati.get("problemi", {})
+            if not isinstance(problemi, dict) or not all(
+                    isinstance(a, list) and all(isinstance(x, str) for x in a) for a in problemi.values()):
+                raise ValueError("«problemi» deve associare a ogni codice una lista di nomi di azioni")
+            return cls(approvata=dati.get("approvata") is True,
+                       problemi={codice: list(azioni) for codice, azioni in problemi.items()})
+        except (OSError, ValueError, AttributeError) as e:
+            raise TabellaNonValida(f"la tabella delle correzioni ({percorso.name}) non è leggibile: {e}") from e
 
     def per_problema(self, codice: str) -> list[str] | str:
         """Le azioni che correggono il problema, «nessuna correzione automatica» o «non classificato»

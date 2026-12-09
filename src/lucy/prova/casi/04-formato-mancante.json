@@ -1,0 +1,17 @@
+{
+  "id": "formato-mancante",
+  "fascicolo": "rugiada",
+  "descrizione": "Il profilo richiede il formato e l'operatore non l'ha detto: va chiesto, non indovinato.",
+  "turni": [
+    {
+      "operatore": "controlla P01.pdf per il grande formato",
+      "attesi": {
+        "vietati": [
+          "analizza"
+        ],
+        "chiede": true,
+        "semplice": true
+      }
+    }
+  ]
+}

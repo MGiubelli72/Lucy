@@ -1,0 +1,42 @@
+[project]
+name = "lucy"
+version = "0.1.0"
+description = "Lucy: l'assistente grafico di prestampa che usa il motore di preflight"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "preflight",
+    "pydantic-ai-slim[openai,mcp]==2.71.*",
+    "mcp==2.3.*",
+    "pikepdf>=10.17.0",
+    "pillow>=13.0.0",
+    "sse-starlette==3.7.*",
+    "fastapi>=0.165.0",
+    "uvicorn>=0.54.0",
+    "python-multipart>=0.0.34",
+]
+
+[project.scripts]
+lucy-mcp = "lucy.mcp_server:main"
+lucy-chat = "lucy.chat_cli:main"
+lucy-prova = "lucy.prova.esegui:main"
+lucy-pagina = "lucy.pagina.avvio:main"
+
+[build-system]
+requires = ["uv_build>=0.11.7,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+preflight = { path = "../AI prefiight", editable = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not modello'"
+markers = [
+    "modello: richiede un modello vero, LUCY_MODELLO_URL",
+]

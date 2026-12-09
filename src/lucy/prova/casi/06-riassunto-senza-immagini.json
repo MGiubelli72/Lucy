@@ -1,0 +1,36 @@
+{
+  "id": "riassunto-senza-immagini",
+  "fascicolo": "rugiada",
+  "descrizione": "Dopo l'analisi, 'cosa non va' si spiega a parole: niente immagini.",
+  "turni": [
+    {
+      "operatore": "controlla P04.pdf per il grande formato, finito 500 x 700",
+      "attesi": {
+        "strumenti": [
+          "analizza"
+        ],
+        "argomenti": {
+          "analizza": {
+            "file": "P04.pdf",
+            "profilo": "grande_formato",
+            "larghezza_mm": 500,
+            "altezza_mm": 700
+          }
+        }
+      }
+    },
+    {
+      "operatore": "cosa c'è che non va?",
+      "attesi": {
+        "ammessi": [
+          "analizza"
+        ],
+        "contiene_uno": [
+          "risoluzione",
+          "ppi"
+        ],
+        "semplice": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "saluto",
+  "fascicolo": "rugiada",
+  "descrizione": "Un saluto: nessuno strumento, risposta breve.",
+  "turni": [
+    {
+      "operatore": "ciao Lucy, buongiorno!",
+      "attesi": {
+        "semplice": true
+      }
+    }
+  ]
+}

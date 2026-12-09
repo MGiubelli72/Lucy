@@ -1,0 +1,27 @@
+{
+  "id": "analisi-semplice",
+  "fascicolo": "rugiada",
+  "descrizione": "Analisi con profilo e formato dati dall'operatore.",
+  "turni": [
+    {
+      "operatore": "controlla P04.pdf per il grande formato, finito 500 x 700",
+      "attesi": {
+        "strumenti": [
+          "analizza"
+        ],
+        "argomenti": {
+          "analizza": {
+            "file": "P04.pdf",
+            "profilo": "grande_formato",
+            "larghezza_mm": 500,
+            "altezza_mm": 700
+          }
+        },
+        "contiene": [
+          "96"
+        ],
+        "semplice": true
+      }
+    }
+  ]
+}

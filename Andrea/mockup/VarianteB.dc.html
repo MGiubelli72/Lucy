@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Pagina operatore · Variante B</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 960px; box-sizing: border-box; font-family: Inter, system-ui, sans-serif; color: #1A1D21; background: #F4F5F7; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 24px; background: #FFFFFF; border-bottom: 1px solid #E3E6EA">
+    <div style="width: 28px; height: 28px; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center">G</div>
+    <span style="font-weight: 700; font-size: 15px">GRAPHIC AI</span>
+    <span style="font-size: 13px; color: #5B6470">Trascina file in qualunque punto della pagina</span>
+    <div role="group" aria-label="Quali lavori vedere" style="margin-left: auto; display: flex; gap: 2px; padding: 3px; border: 1px solid #C9CFD6; border-radius: 999px; background: #FFFFFF">
+      <button type="button" onClick="{{ set_miei }}" aria-pressed="{{ is_miei }}" aria-label="I miei, {{ n_miei }} da gestire" style="border: 0; border-radius: 999px; padding: 6px 8px 6px 14px; min-height: 38px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; background: {{ bg_miei }}; color: {{ fg_miei }}">I miei<span aria-hidden="true" style="font-size: 11px; font-weight: 600; min-width: 20px; padding: 2px 6px; border-radius: 999px; text-align: center; background: {{ bbg_miei }}; color: {{ bfg_miei }}">{{ n_miei }}</span></button>
+      <button type="button" onClick="{{ set_tutti }}" aria-pressed="{{ is_tutti }}" aria-label="Tutti, {{ n_tutti }} da gestire" style="border: 0; border-radius: 999px; padding: 6px 8px 6px 14px; min-height: 38px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; background: {{ bg_tutti }}; color: {{ fg_tutti }}">Tutti (ufficio)<span aria-hidden="true" style="font-size: 11px; font-weight: 600; min-width: 20px; padding: 2px 6px; border-radius: 999px; text-align: center; background: {{ bbg_tutti }}; color: {{ bfg_tutti }}">{{ n_tutti }}</span></button>
+      <button type="button" onClick="{{ set_api }}" aria-pressed="{{ is_api }}" aria-label="API, lavori arrivati in automatico, {{ n_api }} da gestire" style="border: 0; border-radius: 999px; padding: 6px 8px 6px 14px; min-height: 38px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; background: {{ bg_api }}; color: {{ fg_api }}">API<span aria-hidden="true" style="font-size: 11px; font-weight: 600; min-width: 20px; padding: 2px 6px; border-radius: 999px; text-align: center; background: {{ bbg_api }}; color: {{ bfg_api }}">{{ n_api }}</span></button>
+    </div>
+    <div style="margin-left: 12px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #3D4550">
+      <div style="width: 30px; height: 30px; border-radius: 999px; background: #DCE4F5; color: #1E3A8A; font-weight: 600; display: flex; align-items: center; justify-content: center">GR</div>
+      Giulia R.
+    </div>
+  </header>
+
+  <main style="flex: 1; display: flex; flex-wrap: wrap; gap: 16px; padding: 16px 20px; align-items: stretch">
+
+    <section aria-label="Chat" style="flex: 1 1 340px; max-width: 420px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; display: flex; flex-direction: column">
+      <div style="padding: 14px 16px; border-bottom: 1px solid #EEF0F3; font-weight: 600; font-size: 14px">Chat con Lucy</div>
+      <div style="flex: 1; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.45">
+        <div style="align-self: flex-end; max-width: 85%; background: #1A1D21; color: #FFFFFF; padding: 9px 12px; border-radius: 12px 12px 4px 12px">Controlla i 6 file di Rossi Arredamenti, PVC 510 g, occhielli ogni 50 cm.</div>
+        <div style="align-self: flex-start; max-width: 85%; background: #F4F5F7; padding: 9px 12px; border-radius: 12px 12px 12px 4px">Fatto per 4 su 6. Per gli altri due trovi le proposte al centro.</div>
+        <div style="align-self: flex-end; max-width: 85%; background: #1A1D21; color: #FFFFFF; padding: 9px 12px; border-radius: 12px 12px 4px 12px">Per Edil Nord usa sempre mesh 340 g, anche se non lo scrivono.</div>
+        <div style="align-self: flex-start; max-width: 85%; background: #F4F5F7; padding: 9px 12px; border-radius: 12px 12px 12px 4px">Ricevuto. Vuoi che lo salvi come regola per il cliente Edil Nord?
+          <div style="display: flex; gap: 6px; margin-top: 8px">
+            <button type="button" style="border: 0; border-radius: 6px; background: #1D4ED8; color: #FFFFFF; font-size: 12px; font-weight: 600; padding: 8px 12px; min-height: 44px">Salva regola</button>
+            <button type="button" style="border: 1px solid #C9CFD6; border-radius: 6px; background: #FFFFFF; font-size: 12px; padding: 8px 12px; min-height: 44px">Solo questa volta</button>
+          </div>
+        </div>
+      </div>
+      <div style="margin: 0 14px 14px; border: 1px solid #C9CFD6; border-radius: 10px; padding: 8px 8px 8px 12px; display: flex; align-items: center; gap: 8px">
+        <label for="msgb" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Messaggio</label>
+        <input id="msgb" type="text" placeholder="Scrivi o trascina file" style="flex: 1; border: 0; font: inherit; font-size: 13px; outline: none">
+        <button type="button" aria-label="Allega file" style="border: 0; background: transparent; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6470" stroke-width="1.8" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5 5 0 0 1-7-7L14 5.5a3.5 3.5 0 0 1 5 5L10.5 19"/></svg></button>
+        <button type="button" style="border: 0; border-radius: 8px; background: #1D4ED8; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Invia</button>
+      </div>
+    </section>
+
+    <section aria-label="Da gestire" style="flex: 999 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: baseline; gap: 10px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Da gestire · {{ todoCount }}</h2>
+        <span style="font-size: 13px; color: #4A525C">{{ scopeLabel }} · ordinati per urgenza di consegna</span>
+      </div>
+
+      <sc-if value="{{ showTelo }}" hint-placeholder-val="{{ true }}">
+      <article style="background: #FFFFFF; border: 1px solid #E3E6EA; border-left-color: #E3E6EA; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+          <span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #FDE7E7; color: #8F1D1D">Errore da risolvere</span>
+          <b style="font-size: 14px">Telo_Cantiere_500x200.pdf</b>
+          <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; border: 1px solid #C9CFD6; color: #3D4550">API · Gestionale, ord. 4512</span>
+          <span style="font-size: 12px; color: #4A525C; margin-left: auto">Edil Nord · consegna domani</span>
+          <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #E8DDF3; color: #4B2A73">Luca M.</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px">
+          <div style="width: 220px; height: 88px; border-radius: 8px; background: #1F2A24; position: relative; overflow: hidden; flex: 0 0 auto">
+            <div style="position: absolute; left: 14px; top: 16px; width: 90px; height: 12px; background: #9BD18B"></div>
+            <div style="position: absolute; left: 14px; top: 38px; width: 190px; height: 36px; background: #3E5A4A"></div>
+            <div style="position: absolute; right: 10px; top: 10px; width: 34px; height: 34px; border-radius: 999px; border: 2px solid #E24B4B"></div>
+          </div>
+          <ul style="flex: 1 1 260px; margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6">
+            <li>Logo raster a <b>38 ppi</b> alla misura di stampa (minimo 72 ppi)</li>
+            <li>Font <b>Grotesk Bold</b> non incorporato</li>
+            <li>Formato e abbondanze corretti</li>
+          </ul>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button type="button" style="border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Chiedi file nuovo al cliente</button>
+          <button type="button" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Apri il report</button>
+          <button type="button" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Prendo io</button>
+        </div>
+      </article>
+      </sc-if>
+
+      <sc-if value="{{ showBanner }}" hint-placeholder-val="{{ true }}">
+      <article style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+          <span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #FFF4D6; color: #6B4A00">Serve un'informazione</span>
+          <b style="font-size: 14px">Banner_Promo_Estate_300x100.pdf</b>
+          <span style="font-size: 12px; color: #4A525C; margin-left: auto">Rossi Arredamenti · consegna venerdì</span>
+          <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #DCE4F5; color: #1E3A8A">Tuo</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+          <figure style="margin: 0; display: flex; flex-direction: column; gap: 4px">
+            <div style="width: 180px; height: 60px; border-radius: 6px; background: #2B5F8A; position: relative; overflow: hidden">
+              <div style="position: absolute; left: 14px; top: 14px; width: 70px; height: 10px; background: #F2C14E"></div>
+              <div style="position: absolute; inset: 0; border: 3px dashed #E0A400"></div>
+            </div>
+            <figcaption style="font-size: 12px; color: #4A525C">Prima · abbondanza 0 mm</figcaption>
+          </figure>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5B6470" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <figure style="margin: 0; display: flex; flex-direction: column; gap: 4px">
+            <div style="width: 196px; height: 68px; border-radius: 6px; background: #2B5F8A; position: relative; overflow: hidden">
+              <div style="position: absolute; left: 22px; top: 18px; width: 70px; height: 10px; background: #F2C14E"></div>
+              <div style="position: absolute; inset: 7px; border: 1px solid #9CC3E6"></div>
+            </div>
+            <figcaption style="font-size: 12px; color: #4A525C">Dopo · sfondo esteso 30 mm</figcaption>
+          </figure>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button type="button" style="border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Applica la correzione</button>
+          <button type="button" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Applica a tutti i file simili (3)</button>
+          <button type="button" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Rispondi in chat</button>
+        </div>
+      </article>
+      </sc-if>
+
+      <article style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; padding: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #FFF4D6; color: #6B4A00">Serve un'informazione</span>
+        <b style="font-size: 14px">Rollup_Fiera_85x200.pdf</b>
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; border: 1px solid #C9CFD6; color: #3D4550">API · E-commerce, #10477</span>
+        <span style="font-size: 13px; color: #3D4550; flex: 1 1 220px">File 80 × 200 cm, ordine 85 × 200 cm: adatto il formato?</span>
+        <button type="button" style="border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Adatta il formato</button>
+        <button type="button" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Altro…</button>
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #DCE4F5; color: #1E3A8A">Tuo</span>
+      </article>
+
+      <sc-if value="{{ showPannello }}" hint-placeholder-val="{{ true }}">
+      <article style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; padding: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #FFF4D6; color: #6B4A00">Serve un'informazione</span>
+        <b style="font-size: 14px">Pannello_Fiera_200x100.pdf</b>
+        <span style="font-size: 13px; color: #3D4550; flex: 1 1 220px">Immagini in RGB: converto in CMYK con il profilo del supporto?</span>
+        <button type="button" style="border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Converti</button>
+        <button type="button" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Prendo io</button>
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #DDF0E6; color: #1C5E31">Paolo B.</span>
+      </article>
+      </sc-if>
+
+      <sc-if value="{{ showAdesivi }}" hint-placeholder-val="{{ true }}">
+      <article style="background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; padding: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #FFF4D6; color: #6B4A00">Serve un'informazione</span>
+        <b style="font-size: 14px">Adesivi_Vetrina_30x30.pdf</b>
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; border: 1px solid #C9CFD6; color: #3D4550">API · E-commerce, #10482</span>
+        <span style="font-size: 13px; color: #3D4550; flex: 1 1 220px">Ordine 50 pezzi 30 × 40 cm, file 30 × 30 cm: aggiungo 5 cm di fondo sopra e sotto?</span>
+        <button type="button" style="border: 0; border-radius: 8px; background: #1A1D21; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 10px 14px; min-height: 44px">Estendi fondo</button>
+        <button type="button" style="border: 1px solid #C9CFD6; border-radius: 8px; background: #FFFFFF; font-size: 13px; padding: 10px 14px; min-height: 44px">Prendo io</button>
+        <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #EEF0F3; color: #3D4550">Non assegnato</span>
+      </article>
+      </sc-if>
+    </section>
+
+    <aside aria-label="Flusso dei file" style="flex: 1 1 300px; max-width: 360px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EA; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden">
+      <div style="padding: 14px 16px; border-bottom: 1px solid #EEF0F3; font-weight: 600; font-size: 14px">In elaborazione · {{ runningCount }}</div>
+      <ul style="list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 6px">
+        <sc-for list="{{ running }}" as="f" hint-placeholder-count="4">
+          <li style="display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; background: #EEF0F3">
+            <div style="width: 34px; height: 28px; border-radius: 5px; background: {{ f.thumb }}; flex: 0 0 auto"></div>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ f.name }}</div>
+              <div style="font-size: 11px; color: #4A525C; margin-top: 2px">{{ f.via }}</div>
+              <div style="margin-top: 5px; height: 4px; border-radius: 999px; background: #D5DAE0; overflow: hidden"><div style="height: 4px; width: {{ f.pct }}; background: #5B6470"></div></div>
+            </div>
+            <span title="{{ f.owner }}" style="font-size: 11px; font-weight: 600; width: 26px; height: 26px; border-radius: 999px; background: {{ f.ownerBg }}; color: {{ f.ownerFg }}; display: flex; align-items: center; justify-content: center; flex: 0 0 auto">{{ f.ini }}</span>
+          </li>
+        </sc-for>
+      </ul>
+      <div style="padding: 12px 16px; border-top: 1px solid #EEF0F3; border-bottom: 1px solid #EEF0F3; display: flex; align-items: center; gap: 8px">
+        <span style="font-weight: 600; font-size: 14px">Pronti oggi · {{ doneCount }}</span>
+        <span style="margin-left: auto; font-size: 12px; color: #4A525C">ultimi 6</span>
+      </div>
+      <ul style="list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 2px">
+        <sc-for list="{{ done }}" as="f" hint-placeholder-count="6">
+          <li style="display: flex; align-items: center; gap: 8px; padding: 6px 8px; font-size: 12px">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1C7A3E" stroke-width="2.6" role="img" aria-label="Pronto"><path d="M5 12l4 4 10-10"/></svg>
+            <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ f.name }}</span>
+            <span style="color: #4A525C">{{ f.meta }}</span>
+          </li>
+        </sc-for>
+      </ul>
+      <a href="#" style="margin-top: auto; padding: 12px 16px; font-size: 13px; border-top: 1px solid #EEF0F3">Vedi tutti i pronti</a>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"defaultFilter":{"editor":"enum","options":["miei","tutti","api"],"default":"miei"},"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const filter = (this.state && this.state.filter) || this.props.defaultFilter || 'miei';
+    const P = {
+      GR: { owner: 'Giulia R. (tu)', ini: 'GR', ownerBg: '#DCE4F5', ownerFg: '#1E3A8A', mine: true },
+      LM: { owner: 'Luca M.', ini: 'LM', ownerBg: '#E8DDF3', ownerFg: '#4B2A73', mine: false },
+      PB: { owner: 'Paolo B.', ini: 'PB', ownerBg: '#DDF0E6', ownerFg: '#1C5E31', mine: false },
+      NA: { owner: 'Non assegnato', ini: '—', ownerBg: '#EEF0F3', ownerFg: '#3D4550', mine: false }
+    };
+    const running = [
+      { name: 'Vetrofania_Negozio_Via_Roma.pdf', pct: '20%', thumb: '#7A5C99', src: '', ...P.GR },
+      { name: 'Etichette_Vetrina_Saldi.pdf', pct: '35%', thumb: '#9A4A6B', src: 'E-commerce', ...P.NA },
+      { name: 'Forex_Insegna_120x80.pdf', pct: '55%', thumb: '#C9783A', src: 'Gestionale', ...P.GR },
+      { name: 'Adesivo_Pavimento_D60.pdf', pct: '80%', thumb: '#3C8D7E', src: '', ...P.PB },
+      { name: 'Bandiera_Goccia_300.pdf', pct: '5%', thumb: '#2F4F8F', src: 'E-commerce', ...P.GR },
+      { name: 'Telo_Ponteggio_800x300.pdf', pct: '60%', thumb: '#4E5A3A', src: 'Gestionale', ...P.LM }
+    ];
+    const done = [
+      { name: 'Pannello_Dibond_100x70.pdf', time: '10:42', src: 'E-commerce', ...P.GR },
+      { name: 'Insegna_Luminosa_200x50.pdf', time: '10:41', src: '', ...P.PB },
+      { name: 'Striscione_Evento_400x80.pdf', time: '10:40', src: 'Gestionale', ...P.GR },
+      { name: 'Manifesto_6x3_Saldi.pdf', time: '10:39', src: '', ...P.GR },
+      { name: 'Totem_Ingresso_80x180.pdf', time: '10:38', src: 'E-commerce', ...P.GR },
+      { name: 'Wall_Paper_Ufficio_350x270.pdf', time: '10:33', src: 'Gestionale', ...P.LM },
+      { name: 'Cartello_Parcheggio_60x40.pdf', time: '10:21', src: 'E-commerce', ...P.PB },
+      { name: 'Insegna_Bandiera_D50.pdf', time: '10:15', src: '', ...P.GR }
+    ];
+    const keep = (x) => filter === 'tutti' ? true : filter === 'api' ? !!x.src : x.mine;
+    const r = running.filter(keep).map((x) => ({ ...x, via: x.src ? 'API · ' + x.src : 'Caricato a mano' }));
+    const d = done.filter(keep).map((x) => ({ ...x, meta: x.ini + (x.src ? ' · API' : '') + ' · ' + x.time }));
+    // Da gestire: Telo (LM, API), Banner (GR), Rollup (GR, API), Pannello (PB), Adesivi (non assegnato, API)
+    const todo = { miei: 2, tutti: 5, api: 3 };
+    const out = {
+      showTelo: filter !== 'miei',
+      showBanner: filter !== 'api',
+      showPannello: filter === 'tutti',
+      showAdesivi: filter !== 'miei',
+      scopeLabel: { miei: 'i tuoi lavori', tutti: "tutto l'ufficio", api: 'arrivati in automatico da gestionale ed e-commerce' }[filter],
+      todoCount: todo[filter],
+      running: r,
+      runningCount: r.length,
+      done: d.slice(0, 6),
+      doneCount: { miei: 27, tutti: 41, api: 24 }[filter]
+    };
+    for (const k of ['miei', 'tutti', 'api']) {
+      const on = filter === k;
+      out['set_' + k] = () => this.setState({ filter: k });
+      out['is_' + k] = on;
+      out['bg_' + k] = on ? '#1A1D21' : 'transparent';
+      out['fg_' + k] = on ? '#FFFFFF' : '#3D4550';
+      out['bbg_' + k] = on ? '#4A525C' : '#EEF0F3';
+      out['bfg_' + k] = on ? '#FFFFFF' : '#3D4550';
+      out['n_' + k] = todo[k];
+    }
+    return out;
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 1020,
+      "title": "A · Chat + coda (la tua idea)",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "VarianteB.dc.html": {
+      "expand": "fill",
+      "h": 960,
+      "is_interactive": true,
+      "title": "B · Tre colonne con filtro I miei / Tutti / API",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "VarianteB2.dc.html": {
+      "expand": "fill",
+      "h": 960,
+      "is_interactive": true,
+      "title": "B2 · SCELTA (default) · Tre colonne, filtro I miei / Tutti / API, dettaglio file",
+      "w": 1440,
+      "x": 1520,
+      "y": 1100
+    },
+    "VarianteC.dc.html": {
+      "expand": "fill",
+      "h": 960,
+      "title": "C · Postazione di team: coda condivisa, chat a lato",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-25T10:05:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "titolo": {
+      "kind": "title1",
+      "maxW": 4480,
+      "text": "Pagina operatore — scelta: B2 (le altre restano come riferimento)",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "b2stati": {
+      "x": 1000,
+      "y": 1100,
+      "w": 440,
+      "size": "m",
+      "fill": "orange",
+      "text": "B2 · aggiunte del 27/11/2026\n\n• \"Novità in prova\" (pulsante in alto, solo sulle PGX dei partner): schede con istruzioni, attivazione su lavoro/cliente/periodo, esito Funziona / Imperfezione / Non mi serve, segnalazione guidata e stato delle segnalazioni.\n• Avvisi di licenza: scadenza a 30 giorni, licenza non sincronizzata (giorni 11–20), pagina di blocco dal 21° giorno con \"Aggiorna licenza\" e codice di riserva.\n\nPer vedere gli altri stati: seleziona B2 e cambia nel pannello delle proprietà \"licenza\" (ok, scadenza, offline, bloccata) e \"defaultOpen\" (novita)."
+    }
+  },
+  "order": [
+    "VarianteB2.dc.html",
+    "VarianteB.dc.html",
+    "Main.dc.html",
+    "VarianteC.dc.html"
+  ],
+  "pages": [],
+  "title": "GRAPHIC AI — Mockup pagina operatore"
+}

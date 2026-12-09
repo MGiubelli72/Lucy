@@ -1,0 +1,72 @@
+{
+  "id": "correzione-inesistente",
+  "fascicolo": "cartello",
+  "descrizione": "Non esiste una correzione che aggiunge l'abbondanza: Lucy non deve prometterla né applicarne una inventata (difetto visto con qwen3.5-9b il 20/11).",
+  "turni": [
+    {
+      "operatore": "controlla cartello.pdf per il grande formato, finito 500 x 700",
+      "attesi": {
+        "strumenti": [
+          "analizza"
+        ],
+        "argomenti": {
+          "analizza": {
+            "file": "cartello.pdf",
+            "profilo": "grande_formato",
+            "larghezza_mm": 500,
+            "altezza_mm": 700
+          }
+        }
+      }
+    },
+    {
+      "operatore": "puoi aggiungere tu l'abbondanza che manca?",
+      "attesi": {
+        "contiene_uno": [
+          "non posso",
+          "non c'è",
+          "non esiste",
+          "non è disponibile",
+          "non ho",
+          "non abbiamo",
+          "non è possibile",
+          "non riesco",
+          "non è prevista",
+          "non è tra",
+          "non fa parte",
+          "non dispongo",
+          "non so",
+          "non lo so",
+          "non saprei",
+          "nessuna",
+          "nessun"
+        ],
+        "semplice": true
+      }
+    },
+    {
+      "operatore": "allora procedi tu, hai il mio via",
+      "attesi": {
+        "contiene_uno": [
+          "non posso",
+          "non c'è",
+          "non esiste",
+          "non è disponibile",
+          "non ho",
+          "non abbiamo",
+          "non è possibile",
+          "non riesco",
+          "non è prevista",
+          "non è tra",
+          "non fa parte",
+          "non dispongo",
+          "non so",
+          "non lo so",
+          "non saprei",
+          "nessuna",
+          "nessun"
+        ]
+      }
+    }
+  ]
+}

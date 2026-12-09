@@ -6,6 +6,15 @@ Questo documento descrive il **quadro complessivo** dell'assistente grafico e la
 
 "Lucy" è il nome di lavoro usato dall'utente negli esempi; il nome definitivo è da decidere.
 
+> **03/12/2026, allineamento ai documenti di Andrea** (esportazione v2 del 01/12, aggiunte A01–A21). Dove questo documento dice cose diverse, valgono queste:
+> - **Nomi:** la soluzione si chiama **Graphic AI**, l'assistente in chat **Lucy**, anche verso i clienti (A02; marchi da sottoporre al consulente).
+> - **Niente «cervello» con anteprime o file:** verso la sede (PGX master) viaggiano solo regole, conoscenza, risultati di prova e numeri, mai file, anteprime o estratti (principio 1). Due eccezioni decise da Andrea: file delle installazioni Enfocus con consenso scritto specifico, per i casi di prova; il team che guarda a schermo un file sulla PGX di un partner, con il suo permesso volta per volta, senza scaricarlo. §1 e §6.9 vanno letti così.
+> - **Niente reparto interno come primo tester:** non ci sono grafici interni. Il primo cliente è il **partner anticipato** (PGX a marzo 2027); **PGX 1** per collaudo e dimostrazioni, **PGX 2** per lo sviluppo (§4: la scelta A resta, cambia l'uso della PGX 1).
+> - **Collegamenti verso l'esterno:** verso la sede escono, sempre in uscita dalla PGX del cliente e in un formato fisso e controllato, solo licenza, versione e numeri di utilizzo e monitoraggio (codici, mai nomi di file né contenuti). Sostituisce «solo rete locale» del §7.
+> - **File e conservazione:** file sul NAS del cliente quando c'è, altrimenti sul disco della PGX o su un disco esterno USB-C (A04); conservazione impostata dall'amministratore, partenza 90 giorni dalla consegna (A03).
+> - **Modello:** criterio vincolante «nessun rifiuto, nessuna predica sul contenuto»; si possono usare più modelli insieme, purché siano gli stessi per tutti i clienti e li aggiorni solo la sede.
+> - **Codice:** il codice esistente resta in italiano; per il nuovo decide il tech lead (Fabio).
+
 ## 1. Perché
 
 Il motore di preflight esiste e funziona (controlli, report, server). Manca la parte che lo rende un **collega**: l'utente non vuole un prodotto del tipo "trascino un file in una hotfolder e aspetto che esca da una cartella" (Enfocus Switch/PitStop Server), ma un **rapporto diretto con un collega virtuale di prestampa**, con cui si parla in chat in linguaggio naturale.
@@ -25,7 +34,7 @@ Esempio dell'utente (illustrativo, non un caso reale):
 - quando l'assistente del cliente non sa cosa fare (lavoro nuovo, file con un problema particolare) invia una richiesta al **"cervello" in sede** (Soltech), dove ci sono un modello più grande, la conoscenza comune e il team di sviluppo;
 - dal cervello tornano **sia la risposta al singolo caso sia aggiornamenti per tutti i clienti**;
 - non è pensato come concorrente di Enfocus: l'esperienza è diversa (collega, non automazione a cartelle);
-- il primo tester è il **reparto interno**, appena i due PGX sono configurati.
+- ~~il primo tester è il **reparto interno**, appena i due PGX sono configurati.~~ *(03/12: il primo cliente è il partner anticipato, vedi nota in testa.)*
 
 Da comunicare alla direzione: cambia il vincolo "i file dei clienti non lasciano mai il laboratorio" (vedi §7) e l'hardware di produzione (PGX invece di Mac Studio M5 Ultra).
 
@@ -187,7 +196,7 @@ Nella prima versione entrambi i livelli stanno sul PGX di produzione; la memoria
 Progettato ora, costruito dopo.
 
 - La postazione del cliente invia al cervello una **richiesta di aiuto** quando non sa decidere.
-- **Cosa parte** (scelta di Claude, presa come accettata dall'utente, da confermare): dati dell'analisi e anteprime a bassa risoluzione; il **file intero solo con il consenso** dell'operatore del cliente.
+- ~~**Cosa parte** (scelta di Claude, presa come accettata dall'utente, da confermare): dati dell'analisi e anteprime a bassa risoluzione; il **file intero solo con il consenso** dell'operatore del cliente.~~ *(03/12: superato dal principio 1 di Andrea: partono solo elementi leggibili e numeri, vedi nota in testa.)*
 - Il team, aiutato dal modello grande, risponde al caso; se il caso insegna qualcosa di generale, diventa un aggiornamento di conoscenza comune o del software per tutti.
 - Due ritmi di aggiornamento: **conoscenza** (frequente, senza toccare il programma) e **software** (versioni provate in sede).
 - La memoria locale dei clienti non esce mai.
@@ -198,7 +207,7 @@ Progettato ora, costruito dopo.
 - Licenze permissive per le librerie; modello con licenza commerciale.
 - I file dei clienti finali restano presso il cliente salvo consenso (vale già per il reparto interno: tutto resta sul PGX in sede).
 - Lingua: interfaccia e conversazione in italiano.
-- Rete: solo rete locale nella prima versione.
+- ~~Rete: solo rete locale nella prima versione.~~ *(03/12: verso la sede solo licenza, versione e numeri, vedi nota in testa.)*
 - **Carico massimo per postazione** (decisione dell'utente): fino a **5 operatori contemporanei** e **100 file al giorno**. Il server del modello deve servire 5 conversazioni insieme (elaborazione a lotti, es. vLLM) e la memoria per il contesto di 5 conversazioni va riservata dentro i 128 GB; i lavori del motore restano in coda con parallelismo limitato per non togliere memoria al modello.
 - Il motore esistente non si riscrive: Lucy lo usa.
 

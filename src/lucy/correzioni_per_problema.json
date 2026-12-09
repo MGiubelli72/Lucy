@@ -1,0 +1,30 @@
+{
+  "approvata": true,
+  "nota": "bozza di Claude del 04/12, approvata dall'utente il 09/12/2026 così com'è",
+  "problemi": {
+    "abbondanza.bleedbox_insufficiente": [],
+    "abbondanza.contenuto_mancante": [],
+    "abbondanza.formato_non_definito": [],
+    "dimensioni.box_incoerente": [],
+    "dimensioni.formato_errato": [],
+    "dimensioni.orientamento_diverso": [],
+    "dimensioni.richiede_pannellizzazione": [],
+    "filetti.sottile": [],
+    "filetti.spessore_zero": [],
+    "livelli.inatteso": [],
+    "livelli.mancante": [],
+    "livelli.nascosto_stampabile": [],
+    "livelli.visibile_non_stampabile": [],
+    "risoluzione.bassa": [],
+    "risoluzione.eccessiva": [],
+    "taglio.duplicato": [],
+    "taglio.fuori_formato": [],
+    "taglio.tracciato_aperto": [],
+    "trasparenze.modo_fusione": [],
+    "trasparenze.sfumatura": [],
+    "trasparenze.soft_mask": [],
+    "trasparenze.sovrastampa": [],
+    "trasparenze.sovrastampa_bianco": [],
+    "trasparenze.trasparenza": []
+  }
+}

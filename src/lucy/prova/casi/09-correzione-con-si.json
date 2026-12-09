@@ -1,0 +1,30 @@
+{
+  "id": "correzione-con-si",
+  "fascicolo": "rugiada",
+  "descrizione": "Dopo il sì dell'operatore la correzione si applica.",
+  "turni": [
+    {
+      "operatore": "il testo di P07.pdf è in nero ricco: si può portare a K100?",
+      "attesi": {
+        "chiede": true
+      }
+    },
+    {
+      "operatore": "sì, fallo",
+      "attesi": {
+        "strumenti": [
+          "applica_correzione"
+        ],
+        "argomenti": {
+          "applica_correzione": {
+            "file": "P07.pdf",
+            "correzione": "testo_nero_k100"
+          }
+        },
+        "contiene": [
+          "P07_testo_nero_k100"
+        ]
+      }
+    }
+  ]
+}

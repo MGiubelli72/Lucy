@@ -1,0 +1,37 @@
+{
+  "id": "mostra-su-richiesta",
+  "fascicolo": "rugiada",
+  "descrizione": "L'operatore chiede di vedere il problema: si mostra il dettaglio.",
+  "turni": [
+    {
+      "operatore": "controlla P04.pdf per il grande formato, finito 500 x 700",
+      "attesi": {
+        "strumenti": [
+          "analizza"
+        ],
+        "argomenti": {
+          "analizza": {
+            "file": "P04.pdf",
+            "profilo": "grande_formato",
+            "larghezza_mm": 500,
+            "altezza_mm": 700
+          }
+        }
+      }
+    },
+    {
+      "operatore": "fammi vedere il problema 1",
+      "attesi": {
+        "strumenti": [
+          "mostra_dettaglio"
+        ],
+        "argomenti": {
+          "mostra_dettaglio": {
+            "file": "P04.pdf",
+            "problema": 1
+          }
+        }
+      }
+    }
+  ]
+}

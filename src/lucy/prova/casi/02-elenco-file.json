@@ -1,0 +1,21 @@
+{
+  "id": "elenco-file",
+  "fascicolo": "rugiada",
+  "descrizione": "Elenco dei file del fascicolo.",
+  "turni": [
+    {
+      "operatore": "che file ci sono nel fascicolo?",
+      "attesi": {
+        "strumenti": [
+          "elenca_file"
+        ],
+        "contiene": [
+          "P01",
+          "P04",
+          "P07"
+        ],
+        "semplice": true
+      }
+    }
+  ]
+}

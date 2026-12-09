@@ -1,5 +1,6 @@
 import asyncio
 import json
+from datetime import datetime
 
 import pytest
 from pydantic_ai.messages import ToolReturnPart, UserPromptPart
@@ -164,6 +165,41 @@ async def test_lock_rilasciato_se_il_flusso_si_chiude(coda, imp, op1):
     assert conv.occupato(op1.id)
     await gen.aclose()
     assert not conv.occupato(op1.id)
+
+
+def modello_sbaglia_sempre(testo="Ci sono 47 file."):
+    async def stream(messages, info):
+        yield testo
+
+    return stream
+
+
+async def test_chat_da_verificare_e_registro(coda, imp, op1):
+    k = coda.nuova_consegna("Prova", op1.id)
+    ev = await tutti(conversazioni(coda, imp, modello_sbaglia_sempre()), op1, "quanti file ci sono?")
+    tipi = [e["tipo"] for e in ev]
+    assert tipi == ["da_verificare", "testo", "fine"]  # Rifatto non arriva alla pagina
+    assert ev[0]["motivi"] and "47" in ev[0]["motivi"][0]
+    righe = (imp.dati / "guardiano.jsonl").read_text(encoding="utf-8").splitlines()
+    registro = [json.loads(r) for r in righe]
+    assert [r["evento"] for r in registro] == ["rifatto", "da_verificare"]
+    assert all(r["operatore"] == op1.id and r["consegna"] == k.id and r["modello"] == "function::stream"
+               for r in registro)
+    assert all(r["motivi"] and r["quando"] for r in registro)
+    datetime.fromisoformat(registro[0]["quando"])
+
+
+async def test_registro_senza_consegna_scrive_null(coda, imp, op1):
+    await tutti(conversazioni(coda, imp, modello_sbaglia_sempre()), op1, "quanti file ci sono?")
+    registro = [json.loads(r) for r in (imp.dati / "guardiano.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert registro and all(r["consegna"] is None for r in registro)
+
+
+async def test_registro_non_scrivibile_non_ferma_la_chat(coda, imp, op1):
+    imp.dati.mkdir(parents=True, exist_ok=True)
+    (imp.dati / "guardiano.jsonl").mkdir()  # aprirlo in append dà errore
+    ev = await tutti(conversazioni(coda, imp, modello_sbaglia_sempre()), op1, "quanti file ci sono?")
+    assert [e["tipo"] for e in ev] == ["da_verificare", "testo", "fine"]
 
 
 def test_chat_senza_operatore_401(app, client):

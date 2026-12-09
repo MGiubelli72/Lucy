@@ -97,6 +97,8 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, onFile, inCarica
           return [...m, { tipo: 'strumento', nome: ev.nome }]
         case 'immagine':
           return [...m, { tipo: 'immagine', url: ev.url, didascalia: ev.didascalia }]
+        case 'da_verificare':
+          return [...m, { tipo: 'avviso', righe: ['⚠ da verificare', ...ev.motivi] }]
         case 'errore':
           return [...m, { tipo: 'errore', testo: ev.messaggio }]
         default:

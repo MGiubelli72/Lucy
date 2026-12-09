@@ -43,12 +43,13 @@ class ModelloNonRaggiungibile(Exception):
 
 async def esegui_batteria(casi: list[Caso], modello: Model, cartella_lavoro: Path, *,
                           fascicoli: Path = FASCICOLI, ricette: Path = RICETTE_PREDEFINITE,
-                          avanzamento: Callable[[Esito], None] | None = None) -> list[Esito]:
+                          avanzamento: Callable[[Esito], None] | None = None,
+                          guardiano: bool = True) -> list[Esito]:
     esiti: list[Esito] = []
     for caso in casi:
         copia = Path(cartella_lavoro) / caso.id / caso.fascicolo
         shutil.copytree(fascicoli / caso.fascicolo, copia)
-        lucy = Lucy(Strumenti(Fascicolo(copia), ricette), modello, OPERATORE)
+        lucy = Lucy(Strumenti(Fascicolo(copia), ricette), modello, OPERATORE, guardiano=guardiano)
         storia, testi_operatore, risultati_precedenti, consultate = None, [], [], False
         for i, turno in enumerate(caso.turni, start=1):
             testi_operatore.append(turno["operatore"])
@@ -87,6 +88,9 @@ def riepilogo(esiti: list[Esito]) -> dict:
     def med(v): return round(statistics.median(v), 3) if v else None
 
     def mass(v): return round(max(v), 3) if v else None
+    rifacimenti = sum(e.rifacimenti for e in esiti)
+    falsi_allarmi = sum(e.rifacimenti for e in esiti if e.riuscito())
+    da_verificare = sum(len(e.da_verificare) for e in esiti)
     soglie = {
         "risultati_inventati": _esito_soglia(inventati == 0),
         "strumenti_corretti": _esito_soglia(quota >= SOGLIA_STRUMENTI),
@@ -98,6 +102,7 @@ def riepilogo(esiti: list[Esito]) -> dict:
             "mediana_prima_parola_s": mediana, "turni_semplici_misurati": len(tempi),
             "mediana_totale_s": med(totali), "massimo_totale_s": mass(totali),
             "mediana_totale_strumenti_s": med(totali_strumenti), "massimo_totale_strumenti_s": mass(totali_strumenti),
+            "rifacimenti": rifacimenti, "rifacimenti_su_turni_riusciti": falsi_allarmi, "da_verificare": da_verificare,
             "turni_totali_misurati": len(totali), "turni_con_strumenti_misurati": len(totali_strumenti),
             "soglie": soglie, "superata": all(v == "SUPERATA" for v in soglie.values())}
 
@@ -129,6 +134,13 @@ def _markdown(esiti: list[Esito], r: dict, modello: str, quando: str, ragionamen
         f"| Turni con strumenti | {_s(r['mediana_totale_strumenti_s'])} | {_s(r['massimo_totale_strumenti_s'])} | "
         f"{r['turni_con_strumenti_misurati']} |",
         "",
+        "## Guardiano", "",
+        f"- Rifacimenti del guardiano: {r['rifacimenti']} (falsi allarmi su turni riusciti: "
+        f"{r['rifacimenti_su_turni_riusciti']})",
+        f"- Da verificare: {r['da_verificare']}",
+        "- Con il guardiano la prima parola arriva insieme al resto della risposta: l'attesa percepita "
+        "dall'operatore è il tempo totale, non la prima parola.",
+        "",
     ]
     if r["giri"] > 1:
         conti: dict[tuple[str, int], list[bool]] = {}
@@ -144,6 +156,10 @@ def _markdown(esiti: list[Esito], r: dict, modello: str, quando: str, ragionamen
         giro = f" · giro {e.giro}" if r["giri"] > 1 else ""
         righe += [f"### {segni} {e.caso} · turno {e.turno}{giro}", "",
                   f"- strumenti: {', '.join(e.strumenti_usati) or 'nessuno'} · prima parola: {tempo} · totale: {_s(e.secondi_totali)}"]
+        if e.rifacimenti:
+            righe.append(f"- rifacimenti del guardiano: {e.rifacimenti}")
+        if e.da_verificare:
+            righe.append("- **da verificare:** " + " · ".join(e.da_verificare))
         if e.vietati_usati:
             righe.append(f"- **vietati usati:** {', '.join(e.vietati_usati)}")
         if e.numeri_inventati:
@@ -190,6 +206,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--risultati", type=Path, default=Path.cwd() / "risultati-prova", help="cartella dei report")
     p.add_argument("--senza-ragionamento", action="store_true",
                    help="spegne il ragionamento del modello (come LUCY_RAGIONAMENTO=0)")
+    p.add_argument("--senza-guardiano", action="store_true",
+                   help="spegne il guardiano delle risposte (per confrontare con e senza)")
     a = p.parse_args(argv)
     if a.ripeti < 1:
         p.error("--ripeti deve essere almeno 1")
@@ -203,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.senza_ragionamento:
         config.ragionamento = False
     print(f"Batteria: {len(casi)} casi · ragionamento {'acceso' if config.ragionamento else 'spento'}"
-          f" · modello {config.nome} su {config.url}"
+          f" · guardiano {'spento' if a.senza_guardiano else 'acceso'} · modello {config.nome} su {config.url}"
           + (f" · {a.ripeti} giri" if a.ripeti > 1 else ""), flush=True)
     esiti: list[Esito] = []
     with tempfile.TemporaryDirectory(prefix="lucy-prova-") as lavoro:
@@ -212,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Giro {giro}/{a.ripeti}", flush=True)
             try:
                 nuovi = asyncio.run(esegui_batteria(casi, modello_openai(config), Path(lavoro) / f"giro-{giro}",
-                                                    avanzamento=_stampa))
+                                                    avanzamento=_stampa, guardiano=not a.senza_guardiano))
             except ModelloNonRaggiungibile as e:
                 print(f"lucy-prova: {e}", file=sys.stderr)
                 return 2

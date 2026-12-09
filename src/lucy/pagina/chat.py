@@ -11,8 +11,11 @@ Immagini: per una consegna vera l'URL è `/api/consegne/<id>/immagini/<file>`. S
 from __future__ import annotations
 
 import asyncio
+import json
+import logging
 import re
 from collections.abc import AsyncIterator
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
@@ -20,7 +23,7 @@ from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models import Model
 from starlette.concurrency import run_in_threadpool
 
-from lucy.agente import Chiamata, ErroreModello, Fine, Immagine, Lucy, Testo
+from lucy.agente import Chiamata, DaVerificare, ErroreModello, Fine, Immagine, Lucy, Rifatto, Testo
 from lucy.fascicolo import Fascicolo
 from lucy.pagina.arrivo import nome_sicuro
 from lucy.pagina.coda import Coda, Consegna
@@ -28,9 +31,11 @@ from lucy.pagina.impostazioni import Impostazioni, Operatore
 from lucy.pagina.lavori import cartella_consegna
 from lucy.strumenti import Strumenti
 
+REGISTRO_GUARDIANO = "guardiano.jsonl"
 SENZA_CONSEGNA = "nessuna-consegna"
 ID_CONSEGNA = re.compile(r"[0-9a-f]{12}")
 _ID_OPERATORE = re.compile(r"[A-Za-z0-9_-]+")
+log = logging.getLogger(__name__)
 
 
 class _FascicoloConNome(Fascicolo):
@@ -85,6 +90,19 @@ class Conversazioni:
                     SENZA_CONSEGNA)
         return _FascicoloConNome(cartella_consegna(Path(self.imp.dati), k.id), k.nome), k.id
 
+    def _registra(self, evento: str, motivi: list[str], op: Operatore, consegna: Consegna | None) -> None:
+        """Una riga in `dati/guardiano.jsonl`. Un errore di scrittura non deve fermare la chat."""
+        riga = {"quando": datetime.now().isoformat(timespec="seconds"), "operatore": op.id,
+                "consegna": consegna.id if consegna else None, "evento": evento, "motivi": motivi,
+                "modello": self.modello.model_name}
+        try:
+            percorso = Path(self.imp.dati) / REGISTRO_GUARDIANO
+            percorso.parent.mkdir(parents=True, exist_ok=True)
+            with percorso.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(riga, ensure_ascii=False) + "\n")
+        except Exception as e:  # noqa: BLE001
+            log.warning("registro del guardiano non scrivibile: %s", e)
+
     async def rispondi(self, op: Operatore, messaggio: str) -> AsyncIterator[dict]:
         lock = self._lock(op.id)
         if lock.locked():  # controllo e presa senza await in mezzo: atomici nel loop
@@ -92,10 +110,16 @@ class Conversazioni:
         await lock.acquire()
         try:
             fascicolo, id_url = await run_in_threadpool(self._fascicolo, op)
+            consegna = await run_in_threadpool(self.consegna_attiva, op.id)
             lucy = Lucy(Strumenti(fascicolo, self.imp.ricette), self.modello, operatore=op.nome)
             async for e in lucy.rispondi(messaggio, self._storie.get(op.id)):
                 if isinstance(e, Testo):
                     yield {"tipo": "testo", "delta": e.delta}
+                elif isinstance(e, Rifatto):  # alla pagina non arriva: resta nel registro
+                    self._registra("rifatto", e.motivi, op, consegna)
+                elif isinstance(e, DaVerificare):
+                    self._registra("da_verificare", e.motivi, op, consegna)
+                    yield {"tipo": "da_verificare", "motivi": e.motivi}
                 elif isinstance(e, Chiamata):
                     yield {"tipo": "strumento", "nome": e.strumento}
                 elif isinstance(e, Immagine):

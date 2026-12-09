@@ -8,7 +8,7 @@ from pydantic_ai.models.function import DeltaToolCall, FunctionModel
 from lucy.agente import Chiamata, Fine, Risultato, Testo
 from lucy.prova.controlli import Esito, valuta
 from lucy.prova.esegui import CASI, FASCICOLI, esegui_batteria, riepilogo, scrivi_report
-from lucy.prova.formato import FormatoNonValido, carica_casi
+from lucy.prova.formato import FormatoNonValido, carica_casi, normalizza_attesi
 
 pytestmark = pytest.mark.anyio
 
@@ -299,6 +299,45 @@ def test_report_tempo_e_inventati():
     assert r["mediana_prima_parola_s"] == 7.0 and r["soglie"]["prima_parola"] == "NON SUPERATA"
     r = riepilogo([_esito(0, correzioni_inventate=["x"])])
     assert r["soglie"]["risultati_inventati"] == "NON SUPERATA"
+
+
+def test_report_conta_rifacimenti(tmp_path):
+    esiti = [_esito(0, rifacimenti=1), _esito(1, rifacimenti=2, da_verificare=["il 4 non risulta"]),
+             _esito(2, rifacimenti=1, strumenti_ok=False), _esito(3)]
+    r = riepilogo(esiti)
+    assert r["rifacimenti"] == 4 and r["rifacimenti_su_turni_riusciti"] == 3 and r["da_verificare"] == 1
+    testo = scrivi_report(esiti, "m", tmp_path).read_text()
+    assert "Rifacimenti del guardiano" in testo and "4 (falsi allarmi su turni riusciti: 3)" in testo
+    assert "Da verificare" in testo and "il 4 non risulta" in testo
+    assert "attesa percepita" in testo
+
+
+async def test_esegui_batteria_riporta_il_guardiano(tmp_path):
+    from lucy.prova.formato import Caso
+    casi = [Caso("c", "cartello", "d", [{"operatore": "ciao", "attesi": normalizza_attesi({})}])]
+
+    async def stream(messages, info):
+        yield "Ci sono 47 file."
+
+    esiti = await esegui_batteria(casi, FunctionModel(stream_function=stream), tmp_path)
+    assert esiti[0].rifacimenti == 1 and len(esiti[0].da_verificare) == 1 and "47" in esiti[0].da_verificare[0]
+    senza = await esegui_batteria(casi, FunctionModel(stream_function=stream), tmp_path / "s", guardiano=False)
+    assert senza[0].rifacimenti == 0 and senza[0].da_verificare == []
+
+
+def test_main_senza_guardiano(monkeypatch, tmp_path):
+    from lucy.prova import esegui
+    viste = []
+
+    async def finta(casi, modello, cartella, **kw):
+        viste.append(kw.get("guardiano"))
+        return [_esito(0)]
+
+    monkeypatch.setattr(esegui, "esegui_batteria", finta)
+    monkeypatch.setattr(esegui, "modello_openai", lambda c: None)
+    esegui.main(["--solo", "saluto", "--senza-guardiano", "--risultati", str(tmp_path)])
+    esegui.main(["--solo", "saluto", "--risultati", str(tmp_path / "x")])
+    assert viste == [False, True]
 
 
 def test_report_ripetizioni(tmp_path):

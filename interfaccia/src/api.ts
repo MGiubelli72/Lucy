@@ -137,6 +137,7 @@ export type EventoChat =
   | { tipo: 'testo'; delta: string }
   | { tipo: 'strumento'; nome: string }
   | { tipo: 'immagine'; url: string; didascalia: string }
+  | { tipo: 'da_verificare'; motivi: string[] }
   | { tipo: 'errore'; messaggio: string }
   | { tipo: 'fine' }
 

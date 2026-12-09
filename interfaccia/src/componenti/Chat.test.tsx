@@ -48,6 +48,22 @@ describe('Chat', () => {
     expect(container.querySelectorAll('li')[0].textContent).toBe('uno <b>x</b>')
   })
 
+  test('da_verificare mostra ⚠ prima del testo', async () => {
+    const { container } = montaggio(() => da([
+      { tipo: 'da_verificare', motivi: ['il 47 non risulta dagli strumenti'] },
+      { tipo: 'testo', delta: 'Ci sono 47 file.' },
+      { tipo: 'fine' },
+    ]))
+    fireEvent.change(screen.getByRole('textbox', { name: /Messaggio/ }), { target: { value: 'quanti?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Invia' }))
+    await waitFor(() => expect(container.querySelector('.messaggio-lucy')).not.toBeNull())
+    const avviso = container.querySelector('.messaggio-avviso')!
+    expect([...avviso.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
+      '⚠ da verificare', 'il 47 non risulta dagli strumenti'])
+    const lucy = container.querySelector('.messaggio-lucy')!
+    expect(avviso.compareDocumentPosition(lucy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   test('Invio manda, Maiusc+Invio non manda; pulsante disattivato mentre Lucy risponde', async () => {
     let sblocca: () => void = () => {}
     const invia = vi.fn(async function* (): AsyncGenerator<EventoChat> {

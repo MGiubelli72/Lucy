@@ -12,8 +12,8 @@ from pathlib import Path
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.models import Model
 
-from lucy.agente import (PERSONA_VERSIONE, Chiamata, ConfigModello, ErroreModello, Fine, Immagine, Lucy, Risultato,
-                         Testo, modello_openai)
+from lucy.agente import (PERSONA_VERSIONE, Chiamata, ConfigModello, DaVerificare, ErroreModello, Fine, Immagine, Lucy,
+                         Risultato, Testo, modello_openai)
 from lucy.fascicolo import Fascicolo
 from lucy.strumenti import RICETTE_PREDEFINITE, Strumenti
 
@@ -46,6 +46,8 @@ async def _conversa(lucy: Lucy, leggi: Callable[[str], str], fascicolo: Fascicol
         async for e in lucy.rispondi(messaggio, storia):
             if isinstance(e, Testo):
                 print(e.delta, end="", flush=True)
+            elif isinstance(e, DaVerificare):
+                print(_grigio(f"\n⚠ da verificare: {'; '.join(e.motivi)}"), flush=True)
             elif isinstance(e, Chiamata):
                 print(_grigio(f"\n⚙ {e.strumento}({_argomenti(e.argomenti)})"), flush=True)
             elif isinstance(e, Risultato) and not e.ok:

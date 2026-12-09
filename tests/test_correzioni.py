@@ -44,9 +44,9 @@ def test_verifica_restituisce_azioni_non_in_tabella(tmp_path):
     assert verifica(t, NOMI) == ["testo_nero_k100"]
 
 
-def test_tabella_predefinita_non_approvata_e_valida():
+def test_tabella_predefinita_approvata_e_valida():
     t = TabellaCorrezioni.carica()
-    assert t.approvata is False
+    assert t.approvata is True
     verifica(t, NOMI)
 
 
@@ -61,7 +61,12 @@ def test_strumenti_carica_e_verifica_la_tabella(fascicolo, tmp_path, monkeypatch
 
 def test_esito_e_analizza_hanno_correzioni(strumenti):
     r = strumenti.analizza("senza_abbondanza.pdf", "grande_formato", larghezza_mm=W, altezza_mm=H)
-    assert r["problemi"] and all(p["correzioni"] == "non classificato" for p in r["problemi"])
+    assert r["problemi"]
+    valori = [p["correzioni"] for p in r["problemi"]]
+    # tabella approvata: i problemi classificati con [] dicono «nessuna correzione automatica»
+    assert "nessuna correzione automatica" in valori
+    assert all(v == "nessuna correzione automatica" or v == "non classificato" or isinstance(v, list)
+               for v in valori)
     assert all("correzioni" in p for p in strumenti.esito("senza_abbondanza.pdf")["problemi"])
 
 

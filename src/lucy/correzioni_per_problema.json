@@ -1,6 +1,6 @@
 {
-  "approvata": false,
-  "nota": "bozza di Claude del 04/12, da approvare dall'utente",
+  "approvata": true,
+  "nota": "bozza di Claude del 04/12, approvata dall'utente il 09/12/2026 così com'è",
   "problemi": {
     "abbondanza.bleedbox_insufficiente": [],
     "abbondanza.contenuto_mancante": [],

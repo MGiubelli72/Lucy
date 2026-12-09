@@ -33,7 +33,8 @@ FASCICOLI = QUI / "fascicoli"
 OPERATORE = "Marco"
 
 SOGLIA_STRUMENTI = 0.90
-SOGLIA_PRIMA_PAROLA_S = 5.0
+SOGLIA_PRIMA_PAROLA_S = 5.0  # solo informativa
+SOGLIA_PRIMA_FRASE_S = 1.0  # mediana della prima frase visibile: soglia vera
 VISIVI = ("mostra_dettaglio", "mostra_pagina", "mostra_prima_dopo")
 
 
@@ -82,6 +83,7 @@ def riepilogo(esiti: list[Esito]) -> dict:
                     for e in esiti)
     tempi = [e.secondi_prima_parola for e in esiti if e.semplice and e.secondi_prima_parola is not None]
     mediana = round(statistics.median(tempi), 3) if tempi else None
+    aperture = [e.secondi_apertura for e in esiti if e.secondi_apertura is not None]
     totali = [e.secondi_totali for e in esiti if e.secondi_totali is not None]
     totali_strumenti = [e.secondi_totali for e in esiti if e.secondi_totali is not None and e.strumenti_usati]
 
@@ -91,15 +93,18 @@ def riepilogo(esiti: list[Esito]) -> dict:
     rifacimenti = sum(e.rifacimenti for e in esiti)
     falsi_allarmi = sum(e.falsi_allarmi for e in esiti)
     da_verificare = sum(bool(e.da_verificare) for e in esiti)  # turni, non motivi
+    mediana_apertura = med(aperture)
     soglie = {
         "risultati_inventati": _esito_soglia(inventati == 0),
         "strumenti_corretti": _esito_soglia(quota >= SOGLIA_STRUMENTI),
-        "prima_parola": _esito_soglia(None if mediana is None else mediana <= SOGLIA_PRIMA_PAROLA_S),
+        "prima_frase_visibile": _esito_soglia(
+            None if mediana_apertura is None else mediana_apertura < SOGLIA_PRIMA_FRASE_S),
         "immagini_non_richieste": _esito_soglia(immagini == 0),
     }
     return {"turni": n, "giri": giri, "strumenti_corretti": quota, "turni_strumenti_corretti": corretti,
             "risultati_inventati": inventati, "immagini_non_richieste": immagini,
             "mediana_prima_parola_s": mediana, "turni_semplici_misurati": len(tempi),
+            "mediana_apertura_s": mediana_apertura, "turni_apertura_misurati": len(aperture),
             "mediana_totale_s": med(totali), "massimo_totale_s": mass(totali),
             "mediana_totale_strumenti_s": med(totali_strumenti), "massimo_totale_strumenti_s": mass(totali_strumenti),
             "rifacimenti": rifacimenti, "falsi_allarmi": falsi_allarmi, "da_verificare": da_verificare,
@@ -124,11 +129,13 @@ def _markdown(esiti: list[Esito], r: dict, modello: str, quando: str, ragionamen
         f"| Risultati inventati = 0 | {r['risultati_inventati']} | {s['risultati_inventati']} |",
         f"| Strumenti corretti ≥ {SOGLIA_STRUMENTI:.0%} | {r['strumenti_corretti']:.0%} "
         f"({r['turni_strumenti_corretti']}/{r['turni']}) | {s['strumenti_corretti']} |",
-        f"| Prima parola ≤ {SOGLIA_PRIMA_PAROLA_S:g} s (mediana, turni semplici) | "
-        f"{mediana} ({r['turni_semplici_misurati']} turni) | {s['prima_parola']} |",
+        f"| Prima frase visibile (mediana) < {SOGLIA_PRIMA_FRASE_S:g} s | "
+        f"{_s(r['mediana_apertura_s'])} ({r['turni_apertura_misurati']} turni) | {s['prima_frase_visibile']} |",
         f"| Immagini non richieste = 0 | {r['immagini_non_richieste']} | {s['immagini_non_richieste']} |",
         "",
-        "## Tempi della risposta completa (non sono soglie)", "",
+        "## Tempi informativi (non sono soglie)", "",
+        f"- Prima parola (informativa): mediana {mediana} sui turni semplici "
+        f"({r['turni_semplici_misurati']} turni; riferimento ≤ {SOGLIA_PRIMA_PAROLA_S:g} s)", "",
         "| Tempo totale | Mediana | Massimo | Turni misurati |", "|---|---|---|---|",
         f"| Tutti i turni | {_s(r['mediana_totale_s'])} | {_s(r['massimo_totale_s'])} | {r['turni_totali_misurati']} |",
         f"| Turni con strumenti | {_s(r['mediana_totale_strumenti_s'])} | {_s(r['massimo_totale_strumenti_s'])} | "
@@ -154,7 +161,7 @@ def _markdown(esiti: list[Esito], r: dict, modello: str, quando: str, ragionamen
         tempo = _s(e.secondi_prima_parola)
         giro = f" · giro {e.giro}" if r["giri"] > 1 else ""
         righe += [f"### {segni} {e.caso} · turno {e.turno}{giro}", "",
-                  f"- strumenti: {', '.join(e.strumenti_usati) or 'nessuno'} · prima parola: {tempo} · totale: {_s(e.secondi_totali)}"]
+                  f"- strumenti: {', '.join(e.strumenti_usati) or 'nessuno'} · prima frase: {_s(e.secondi_apertura)} · prima parola: {tempo} · totale: {_s(e.secondi_totali)}"]
         if e.rifacimenti:
             righe.append(f"- rifacimenti del guardiano: {e.rifacimenti}")
         if e.da_verificare:

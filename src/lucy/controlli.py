@@ -98,7 +98,7 @@ def _afferma(inciso: str) -> bool:
     return bool(_NEGA.search(inciso)) or not _CHIEDE_O_VERIFICA.search(inciso)
 
 # nomi dei PDF (es. P04.pdf): non sono una fonte di numeri
-_NOME_PDF_SENZA_SPAZI = re.compile(r"[\w.-]+\.pdf\b", re.I)
+_NOME_PDF_SENZA_SPAZI = re.compile(r"[\w.-]+\s*\.pdf\b", re.I)
 # nomi dei PDF come li scrive l'operatore o il modello: possono contenere spazi, quindi la corrispondenza
 # può includere parole che stanno davanti («Ecco i file: P04.pdf e P04_corrected.pdf»)
 _NOME_PDF = re.compile(r"[\w .-]+?\.pdf\b", re.I)
@@ -140,7 +140,8 @@ def _nomi_pdf(testo: str) -> list[tuple[str, set[str]]]:
     for m in _NOME_PDF.finditer(testo):
         parole = m.group().split()
         forme = {"".join(parole[i:]).lower() for i in range(len(parole))}
-        trovati.append((parole[-1], forme))
+        ultima = "".join(parole[-2:]) if len(parole) > 1 and parole[-1].lower() == ".pdf" else parole[-1]
+        trovati.append((ultima, forme))
     return trovati
 
 

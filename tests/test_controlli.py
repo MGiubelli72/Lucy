@@ -29,6 +29,8 @@ def test_file_inventato():
 def test_file_maiuscole_spazi():
     f = fatti([{"file": [{"nome": "P04.pdf"}]}], [])
     assert controlla("ho guardato p04.pdf", f, []) == []
+    assert controlla("ho guardato P04 .pdf", f, []) == []
+    assert controlla("ho guardato P05 .pdf", f, []) == [Rilievo("file", "P05.pdf")]
 
 
 def test_file_detto_dall_operatore():

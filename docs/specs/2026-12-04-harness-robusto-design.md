@@ -17,7 +17,7 @@ Le prove del 04/12 lo confermano:
 
 **Obiettivi**
 1. Lucy non consegna all'operatore affermazioni non verificate (file, numeri, esiti, correzioni) né strumenti «descritti» invece che chiamati.
-2. L'operatore riceve un segnale concreto entro pochi secondi; una risposta complessa arriva in circa 30 s; mai più di 60 s senza una risposta.
+2. L'operatore riceve subito (entro 1 s) un segnale che la richiesta è presa in carico e, nei lavori lunghi, una conferma periodica che il lavoro procede; nessun tetto sulla durata del turno, ma un passo del modello bloccato si ferma da solo e l'operatore può fermare il turno (aggiornato il 09/12/2026, vedi 5.2).
 3. Domande semplici sul file (profilo colore, pagine, formato, font) hanno risposta in pochi secondi, senza analisi completa.
 4. Lucy conosce le funzioni del motore installato e resta allineata quando il motore cambia.
 5. Il servizio riparte da solo, isola i guasti, non perde dati, dice chiaramente quando qualcosa non va.
@@ -59,7 +59,7 @@ Le prove del 04/12 lo confermano:
 - fatti ammessi: risultati degli strumenti di questa conversazione, messaggi dell'operatore, persona/glossario (es. «K100», «3 mm» se sono nel testo di sistema);
 - controlli (gli stessi della batteria, portati in `lucy` come libreria comune a batteria e guardiano): nomi di file non avuti da `elenca_file`/strumenti; numeri non presenti nei fatti; correzioni nominate o negate senza che la conversazione contenga un elenco di correzioni (da `elenca_correzioni` o dal campo `correzioni` degli esiti); testo che descrive una chiamata a uno strumento non avvenuta (es. «*(Chiamo l'elenco dei file...)*»);
 - **se un controllo fallisce (scelta dell'utente, C):** il modello rifà la risposta una volta, con un messaggio che dice esattamente cosa non era verificato; se fallisce di nuovo, l'operatore vede la seconda risposta con «⚠ da verificare: …» e il motivo in chiaro.
-- **Nel rifacimento il modello può chiamare strumenti** (decisione di Claude): così verifica davvero (es. guarda le correzioni) invece di limitarsi a togliere la frase. Il rifacimento sta dentro il tetto del turno; se il tetto scade durante il secondo tentativo, si mostra la prima risposta con «⚠ da verificare».
+- **Nel rifacimento il modello può chiamare strumenti** (decisione di Claude): così verifica davvero (es. guarda le correzioni) invece di limitarsi a togliere la frase. Durante il rifacimento la riga di stato continua (5.2); se il passo bloccato o il pulsante Ferma interrompono il secondo tentativo, si mostra la prima risposta con «⚠ da verificare».
 - **Fatti ammessi = quelli della conversazione della consegna** (vedi 5.4, una conversazione per consegna).
 - **Quando un passo col guardiano è superato** (decisione di Claude, da confermare con le misure): batteria 3 giri non peggiore dell'ultima superata (55/57, 0 inventati); al massimo 2 rifacimenti su 57 turni per risposte che la batteria giudica corrette (falsi allarmi); mediana del tempo totale, rifacimenti compresi, ≤ 10 s.
 
@@ -67,13 +67,19 @@ Le prove del 04/12 lo confermano:
 
 **Registro.** Ogni intervento del guardiano (turno, controllo, testo segnalato, esito del secondo tentativo, modello) va in un registro su disco sulla PGX, per capire quali modelli sbagliano e dove. Nessun dato esce dalla PGX.
 
-### 5.2 Tempi
+### 5.2 Tempi (rivista il 09/12/2026, decisioni dell'utente)
 
-- **Riscontro concreto dall'harness, non dal modello:** quando il modello chiama uno strumento, la pagina mostra subito una frase legata allo strumento e al file («Verifico P04.pdf…», «Guardo le correzioni disponibili…», «Leggo le informazioni del file…»); tra un passo e l'altro resta «Lucy sta pensando… N s» (già fatto, Task 10).
-- **Tetti:** obiettivo 30 s per una risposta completa; **tetto rigido 60 s per turno**: allo scadere Lucy si ferma e risponde con quello che ha già verificato e cosa no (messaggio costruito dall'harness con i risultati degli strumenti già avuti, non un errore tecnico). **Tetto al ragionamento** per passaggio (valore da tarare con la batteria; meccanismo da verificare su vLLM per Qwen3.6 e Qwen4, per esempio limite di token di ragionamento o `reasoning_effort`).
-- **Primo passo più veloce (da misurare, non da dare per buono):** il passaggio che sceglie lo strumento con poco ragionamento, la risposta finale con ragionamento pieno. Si adotta solo se la batteria non peggiora (il 04/12 il ragionamento spento del tutto ha dato 44/57 contro 55/57).
-- **Analisi chiesta in chat più lunga del tetto (decisione dell'utente):** le analisi della chat **passano davanti** ai file in arrivo nella coda; allo scadere dei 60 s Lucy risponde «ci sto lavorando, ti scrivo appena ho finito» e, a fine analisi, **il risultato arriva in chat da solo** (primo messaggio di Lucy non chiesto: evento nuovo della chat, che arriva anche se l'operatore ha la pagina chiusa e la riapre). Il tetto di 60 s vale per il turno, non per l'analisi (che ha il suo tempo massimo della coda).
-- **Coda:** tempo massimo per l'analisi di un file (valore da configurazione); allo scadere il processo figlio si termina, il file va in «Errore tecnico», il pool si ricrea (meccanismo del colpevole già esistente).
+**Perché è cambiata:** il tetto rigido di 60 s per turno non distingue un lavoro lungo ma sano (per esempio il controllo di 20 file) da uno bloccato. Conta che l'operatore veda subito che la richiesta è presa in carico e poi, ogni tanto, che il lavoro procede: il tempo totale non è più un vincolo. Si misura il silenzio, non la durata.
+
+- **Apertura immediata (dall'harness, non dal modello):** appena arriva il messaggio dell'operatore, il codice mostra una frase breve presa da un piccolo elenco che ruota («Ok, controllo.», «Lasciami verificare.», «Vediamo subito.»). Resta in testa alla risposta di Lucy. Non passa dal guardiano: è del codice, non del modello.
+- **Riga di stato:** sotto l'apertura, una sola riga che si aggiorna (non si accumula): lo strumento in corso con una frase legata allo strumento e al file («Verifico P04.pdf…», «Guardo le correzioni disponibili…», «Leggo le informazioni del file…»), oppure «Ci sto ancora lavorando…» dopo **30 s** senza novità (intervallo in configurazione, da tarare con le prove), con i secondi trascorsi. Sparisce quando arriva la risposta: è uno stato, non testo di Lucy, quindi il vincolo «mai ritirato» resta rispettato.
+- **Pulsante «Ferma»** sulla riga di stato: interrompe il turno; ciò che gli strumenti hanno già fatto resta salvato nel fascicolo; Lucy scrive «Mi sono fermata.» con, se ci sono, i file già controllati.
+- **Passo bloccato:** se il modello resta **3 minuti** (configurazione) senza chiamare uno strumento e senza finire la risposta, il codice lo ferma e Lucy scrive «Mi sono bloccata su questa risposta: riprova o chiedimelo in un altro modo.»; l'evento va nel registro. Ogni strumento che parte o finisce fa ripartire il conto. È il caso visto con Qwen4 il 04/12 (una richiesta che generava da 30 minuti).
+- **Nessun tetto sul turno.**
+- **Coda:** tempo massimo per l'analisi di un file (valore da configurazione); allo scadere il processo figlio si termina, quel file va in «Errore tecnico», gli altri proseguono, il pool si ricrea (meccanismo del colpevole già esistente).
+- **Batteria:** misura anche il tempo della prima frase visibile (obiettivo < 1 s); il tempo totale resta un dato informativo.
+
+**Tolti dal piano (decisioni dell'utente del 09/12):** il tetto rigido di 60 s per turno; «ci sto lavorando, ti scrivo appena ho finito» e il risultato che arriva in chat da solo; le analisi della chat che passano davanti alla coda. **Rimandati come idee per dopo** (proposta di Claude, il tempo non è più un vincolo rigido): il tetto al ragionamento per passaggio e il «primo passo più veloce» con poco ragionamento.
 
 ### 5.3 Motore e Lucy sincronizzati
 
@@ -94,7 +100,7 @@ Le prove del 04/12 lo confermano:
 ## 6. Ordine proposto (decide il piano)
 
 1. Correzioni negli esiti + guardiano (5.1) — il difetto più frequente in tutti i modelli.
-2. Tempi: riscontro concreto, tetti, coda con tempo massimo (5.2).
+2. Tempi: apertura immediata, riga di stato con conferme periodiche, pulsante Ferma, passo bloccato, coda con tempo massimo per file (5.2).
 3. Stabilità: riavvii, stato visibile, messaggi chiari, analisi della chat nella coda, conversazioni su disco, `lucy-stato` (5.4).
 4. Sincronia col motore e `descrivi` (5.3).
 5. Misure: primo passo con poco ragionamento; poi decisione sulla corsia veloce (seconda fase).
@@ -106,5 +112,5 @@ Ogni passo chiude con la batteria su vLLM (3 giri) confrontata con l'ultima supe
 - Il meccanismo esatto del guardiano in Pydantic AI (validatore della risposta con nuovo tentativo, o controllo dopo la corsa con un secondo giro esplicito), compreso come conviva con lo streaming.
 - Come mostrare il testo approvato (intero o a pezzi veloci) senza ritirarlo mai.
 - Il formato del registro del guardiano e delle conversazioni su disco (in linea con `coda.json`/`eventi.jsonl`).
-- Il meccanismo del tetto al ragionamento su vLLM per ciascun modello.
+- Il meccanismo per fermare un passo bloccato e per il pulsante Ferma (cancellazione del compito della risposta, come già avviene quando il browser si stacca).
 - Servizio di sistema per la pagina (systemd utente o di sistema) sulla PGX.

@@ -1,13 +1,14 @@
 # ComfyUI sulla PGX di Lucy (abbondanza di stampa via API) — design
 
-Data: 10/12/2026. Stato: bozza da approvare.
+Data: 10/12/2026. Stato: approvato dall'utente il 10/12/2026 (con l'aggiunta dell'accesso dai PC in rete).
 
 ## Perché
 
 Il workflow «Qwen Image 2.1 Abbondanza Stampa» (PC di Marco, `Desktop\Dardanelli`) genera l'abbondanza
 mancante di un'immagine: outpainting a tessere con Qwen Image 2.1, originale reincollato intatto,
 CMYK gestito con il profilo ICC. Oggi gira solo sul PC (RTX 4070 da 8 GB). Lo vogliamo sulla PGX di
-Lucy, in un container, pronto per essere chiamato **da Lucy, sulla PGX stessa, via API**.
+Lucy, in un container, pronto per essere chiamato via API **da Lucy, sulla PGX stessa**, e **dai PC della rete dell'ufficio**
+(richiesta dell'utente all'approvazione).
 
 ## Obiettivi
 
@@ -19,13 +20,13 @@ Lucy, in un container, pronto per essere chiamato **da Lucy, sulla PGX stessa, v
 ## Non obiettivi
 
 - Lo strumento di Lucy che chiama ComfyUI (design separato, dopo questo).
-- Accesso da altri computer della rete, interfaccia web per gli operatori, altri workflow.
+- Accesso da fuori dalla rete locale, altri workflow.
 - Modifiche al motore di preflight o a `vllm-lucy`.
 
 ## Anti-obiettivi (fallimento anche se «funziona»)
 
 - ComfyUI che esaurisce la memoria condivisa e fa chiudere vLLM.
-- Porta di ComfyUI raggiungibile dalla rete (non ha password).
+- ComfyUI raggiungibile dalla rete **senza password** (ComfyUI non ne ha: va sempre dietro il proxy).
 - Download grossi dalla linea dell'ufficio; dati di clienti nel repository.
 
 ## Vincoli verificati (10/12)
@@ -64,7 +65,13 @@ Lucy, in un container, pronto per essere chiamato **da Lucy, sulla PGX stessa, v
 - **Dati fuori dall'immagine**, montati come volumi in `~/comfyui/` di `pgx-utente`:
   `models/`, `input/`, `output/`, `user/`, `workflows/`.
 - **Modelli** copiati dal PC in rete locale, con sha256 confrontato tra PC e PGX.
-- **Rete**: porta pubblicata solo su `127.0.0.1:8188` della PGX. Le prove dal Mac passano da tunnel SSH.
+- **Rete**: ComfyUI pubblicato solo su `127.0.0.1:8188` della PGX; Lucy lo chiama lì, direttamente.
+- **Accesso dai PC in rete** (mia proposta, come la `pgx` di sviluppo): container `caddy-comfyui`
+  (immagine `caddy:2` copiata dalla `pgx`, niente download) in ascolto sulla rete locale, **HTTPS con
+  certificato interno** e **utente + password** (basic auth, password con hash bcrypt, mai in chat né nel
+  repository), che inoltra a ComfyUI comprese le WebSocket (`/ws`). Così dai PC funzionano sia i programmi
+  (API) sia, volendo, l'interfaccia web nel browser. Il certificato interno va reso fidato sui PC
+  (o accettato al primo accesso).
 - **Memoria**: `--memory 24g --memory-swap 24g` sul container: se sfora, il kernel chiude ComfyUI e non vLLM.
   Le opzioni di ComfyUI per la memoria (es. `--disable-smart-memory`, `--cache-none`, `--disable-mmap`)
   si scelgono **misurando**: sul GB10 «togliere dalla GPU» un modello e parcheggiarlo in RAM non libera
@@ -80,9 +87,12 @@ Lucy, in un container, pronto per essere chiamato **da Lucy, sulla PGX stessa, v
    file salvato con abbondanza, dimensioni attese, pixel originali identici; tempo annotato e confrontato col PC.
 3. Picco di memoria del container (`docker stats`, `free`) sotto il tetto, con e senza «enhance prompt».
 4. Durante la generazione una domanda a `vllm-lucy` riceve risposta normalmente.
+5. Dal PC Windows (192.168.1.24): senza password → 401; con password → `/system_stats` e un lavoro
+   completo via API (upload, prompt, WebSocket o `/history`, download). La porta 8188 dalla rete è chiusa.
 
 ## Lasciato a chi costruisce
 
 - Le opzioni di memoria esatte (dopo la misura) e il tetto definitivo del container.
 - Come copiare i modelli in rete locale (PC → PGX diretto o passando dal Mac).
+- Porta del proxy (proposta 8443) e nome utente.
 - Se `comfy-kitchen` non va su ARM64: fermarsi e riportare all'utente (eventuale ripiego su B o sui modelli bf16).

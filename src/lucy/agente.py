@@ -370,22 +370,29 @@ class Lucy:
         def fine(storia_finale: list[ModelMessage]) -> Fine:
             return Fine(storia_finale, prima, round(time.monotonic() - t0, 3), secondi_apertura)
 
-        def interruzione(i: _Interrotto) -> list[Evento]:
+        def interruzione(i: _Interrotto, visto: str = "") -> list[Evento]:
             """Fermato/Bloccato, il suo testo e Fine. Nella storia entrano la domanda dell'operatore e il testo
             dell'harness, senza le chiamate a strumenti del giro interrotto (la storia resta valida per il turno
-            dopo); il testo dell'harness sta in una ModelResponse, quindi non diventa un fatto del guardiano."""
+            dopo); il testo dell'harness sta in una ModelResponse, quindi non diventa un fatto del guardiano.
+            `visto` è il testo del modello già mostrato all'operatore (solo senza guardiano): il testo
+            dell'harness va a capo dopo di esso e la storia li registra tutti e due."""
             evento = Fermato(list(controllati)) if i.fermato else Bloccato(i.secondi)
             testo = messaggio_fermata(controllati) if i.fermato else BLOCCATA
+            if visto:
+                testo = "\n\n" + testo
             storia_finale = [*(storia or []), ModelRequest(parts=[UserPromptPart(messaggio)]),
-                             ModelResponse(parts=[TextPart(testo)])]
+                             ModelResponse(parts=[TextPart(visto + testo)])]
             return [evento, Testo(testo), fine(storia_finale)]
 
         if not self.guardiano:
+            visto = ""  # testo del modello già consegnato all'operatore in questo turno
             async for e in self._corsa(messaggio, storia, segna, ferma, controllati):
                 if isinstance(e, _Interrotto):
-                    for x in interruzione(e):
+                    for x in interruzione(e, visto):
                         yield x
                 elif not isinstance(e, _NuovaParte):
+                    if isinstance(e, Testo):
+                        visto += e.delta
                     yield fine(e.storia) if isinstance(e, Fine) else e
             return
 

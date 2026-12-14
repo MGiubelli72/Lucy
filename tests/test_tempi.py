@@ -240,7 +240,17 @@ async def test_generazione_infinita_e_bloccata(strumenti, guardiano):
     ev = [e async for e in lucy.rispondi("scrivi")]
     assert time.monotonic() - t0 < 1.0
     assert [type(e) for e in ev][-3:] == [Bloccato, Testo, Fine]
-    assert ev[-3] == Bloccato(0.3) and ev[-2] == Testo(BLOCCATA)
+    assert ev[-3] == Bloccato(0.3)
+    if guardiano:  # l'operatore non ha visto niente: il testo dell'harness è da solo
+        assert ev[-2] == Testo(BLOCCATA)
+    else:
+        # Senza guardiano il testo parziale è già arrivato: quello dell'harness va a capo, e la storia
+        # registra ciò che l'operatore ha visto davvero.
+        visto = "".join(e.delta for e in ev[:-3] if isinstance(e, Testo))
+        assert visto.startswith("bla ")
+        assert ev[-2] == Testo("\n\n" + BLOCCATA)
+        ultima = ev[-1].storia[-1]
+        assert isinstance(ultima, ModelResponse) and ultima.parts[0].content == visto + "\n\n" + BLOCCATA
 
 
 async def test_strumenti_frequenti_non_bloccano(strumenti):

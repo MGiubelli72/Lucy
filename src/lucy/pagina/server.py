@@ -37,7 +37,7 @@ from lucy.pagina.impostazioni import Impostazioni, Operatore
 from lucy.pagina.lavori import Lavori, analizza_file, cartella_consegna, percorso_miniatura
 from lucy.pagina.sessioni import Sessioni, Tentativi
 from lucy.pagina.sicurezza import ProtezioneMiddleware
-from lucy.pagina.utenti import Utente, Utenti, normalizza_nome
+from lucy.pagina.utenti import NOME_VALIDO, Utente, Utenti, normalizza_nome
 
 INTERFACCIA = Path(__file__).resolve().parents[3] / "interfaccia" / "dist"
 NON_COMPILATA = "Interfaccia non compilata: cd interfaccia && npm run build"
@@ -132,6 +132,7 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
     app.state.coda = coda
     app.state.utenti = utenti
     app.state.sessioni = sessioni
+    app.state.tentativi = tentativi
     app.state.modello = modello
     app.state.conversazioni = conversazioni
     app.state.durata_eventi = None  # solo per i test: chiude il flusso SSE dopo tanti secondi
@@ -191,8 +192,12 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
         if not isinstance(nome, str) or not isinstance(password, str):
             raise ErroreApi(400, "richiesta non valida")
         chiave = normalizza_nome(nome)
+        if not NOME_VALIDO.fullmatch(chiave):
+            # non può esistere: stesso tempo di risposta (hash finto), ma niente memoria dei tentativi
+            await run_in_threadpool(utenti.accedi, nome, password)
+            raise ErroreApi(401, "nome utente o password errati")
         if (attesa := tentativi.prenota(chiave)) > 0:
-            raise ErroreApi(429, f"troppi tentativi: riprova tra {attesa} secondi")
+            raise ErroreApi(429, f"troppi tentativi: riprova tra {attesa} {'secondo' if attesa == 1 else 'secondi'}")
         try:
             utente = await run_in_threadpool(utenti.accedi, nome, password)  # scrypt: lento, fuori dal loop
         except BaseException:

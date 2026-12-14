@@ -159,7 +159,10 @@ class Utenti:
         self._modifica(id, password=hash_password(password), password_cambiata=time.time())
 
     def imposta_attivo(self, id: str, attivo: bool) -> None:
-        self._modifica(id, attivo=attivo)
+        if attivo:
+            self._modifica(id, attivo=True)
+        else:  # disattivare chiude le sessioni aperte: dopo `riattiva` i vecchi cookie restano invalidi
+            self._modifica(id, attivo=False, password_cambiata=time.time())
 
 
 def percorso_utenti() -> Path:

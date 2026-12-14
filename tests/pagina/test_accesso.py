@@ -182,3 +182,62 @@ def test_raffica_in_parallelo_non_aggira_la_pausa(client):
     with ThreadPoolExecutor(20) as ex:
         stati = list(ex.map(prova, range(20)))
     assert stati.count(401) <= 5 and set(stati) <= {401, 429}
+
+
+def test_disattiva_chiude_le_sessioni_anche_dopo_riattiva(client, imp):
+    entra(client, "marco", "segreta-1")
+    u = Utenti(imp.utenti)
+    u.imposta_attivo("marco", False)
+    assert client.get("/api/io").status_code == 401
+    u.imposta_attivo("marco", True)
+    assert client.get("/api/io").status_code == 401  # il vecchio cookie non torna valido
+    entra(client, "marco", "segreta-1")  # un nuovo accesso funziona
+    assert client.get("/api/io").status_code == 200
+
+
+@pytest.mark.parametrize("nome", ["x" * 10_000, "due parole", "", "   ", "a/b", "é" * 5, "m" * 33])
+def test_nome_non_valido_401_standard_senza_memoria(client, nome):
+    for _ in range(8):  # oltre le cinque prove: niente pausa, sempre 401
+        r = client.post("/api/accesso", json={"nome": nome, "password": "no"})
+        assert r.status_code == 401 and r.json() == {"errore": "nome utente o password errati"}
+    assert client.app.state.tentativi._errori == {} and client.app.state.tentativi._in_corso == set()
+
+
+def test_nome_valido_ma_inesistente_conta_i_tentativi(client):
+    client.post("/api/accesso", json={"nome": "nessuno", "password": "no"})
+    assert list(client.app.state.tentativi._errori) == ["nessuno"]
+
+
+def test_tentativi_non_cresce_senza_limite():
+    t = [0.0]; tt = Tentativi(adesso=lambda: t[0])
+    for i in range(1000):
+        assert tt.prenota(f"nome{i}") == 0
+        tt.errore(f"nome{i}")
+    assert len(tt._errori) == 1000  # dentro i 300 s si ricordano tutti
+    t[0] = 301.0
+    tt.prenota("ultimo"); tt.errore("ultimo")
+    assert set(tt._errori) == {"ultimo"}  # pausa scaduta da più di 300 s: voci tolte
+
+
+def test_tentativi_non_toglie_chi_e_ancora_in_pausa():
+    t = [0.0]; tt = Tentativi(adesso=lambda: t[0])
+    for _ in range(14):  # pausa al tetto di 300 s
+        tt.prenota("marco"); tt.errore("marco")
+    t[0] = 400.0  # pausa finita da 100 s: la voce resta, il contatore non riparte da zero
+    tt.prenota("altro"); tt.errore("altro")
+    assert "marco" in tt._errori
+    assert tt.attesa("marco") == 0
+    t[0] = 700.0  # pausa finita da più di 300 s
+    tt.prenota("altro"); tt.errore("altro")
+    assert "marco" not in tt._errori
+
+
+def test_messaggio_429_singolare_e_plurale(client):
+    for _ in range(5):
+        client.post("/api/accesso", json={"nome": "marco", "password": "no"})
+    r = client.post("/api/accesso", json={"nome": "marco", "password": "no"})
+    assert r.status_code == 429 and r.json()["errore"] == "troppi tentativi: riprova tra 1 secondo"
+    app = client.app
+    app.state.tentativi._errori["marco"] = (7, app.state.tentativi._adesso())  # pausa di 4 s
+    r = client.post("/api/accesso", json={"nome": "marco", "password": "no"})
+    assert r.status_code == 429 and r.json()["errore"] == "troppi tentativi: riprova tra 4 secondi"

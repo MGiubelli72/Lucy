@@ -19,6 +19,7 @@ from pathlib import Path
 
 ERRORI_SENZA_PAUSA = 5  # dal sesto tentativo di fila sbagliato, pausa crescente
 PAUSA_MASSIMA = 300
+DIMENTICA_DOPO = 300  # una voce con la pausa scaduta da più di tanti secondi è tolta dalla memoria
 
 
 def _impronta(token: str) -> str:
@@ -99,8 +100,7 @@ class Tentativi:
         n, ultimo = self._errori.get(nome, (0, 0.0))
         if n < ERRORI_SENZA_PAUSA:
             return 0
-        pausa = min(2 ** (n - ERRORI_SENZA_PAUSA), PAUSA_MASSIMA)
-        return max(0, math.ceil(ultimo + pausa - self._adesso()))
+        return max(0, math.ceil(ultimo + self._pausa(n) - self._adesso()))
 
     def attesa(self, nome: str) -> int:
         """Secondi ancora da aspettare; 0 se si può provare."""
@@ -120,8 +120,21 @@ class Tentativi:
             self._in_corso.add(nome)
             return 0
 
+    def _pota(self) -> None:
+        """Toglie le voci la cui pausa è finita da più di DIMENTICA_DOPO secondi: la memoria resta limitata."""
+        adesso = self._adesso()
+        scadute = [k for k, (n, ultimo) in self._errori.items()
+                   if ultimo + self._pausa(n) + DIMENTICA_DOPO < adesso]
+        for k in scadute:
+            del self._errori[k]
+
+    @staticmethod
+    def _pausa(n: int) -> int:
+        return 0 if n < ERRORI_SENZA_PAUSA else min(2 ** (n - ERRORI_SENZA_PAUSA), PAUSA_MASSIMA)
+
     def errore(self, nome: str) -> None:
         with self._lock:
+            self._pota()
             n, _ = self._errori.get(nome, (0, 0.0))
             self._errori[nome] = (n + 1, self._adesso())
             self._in_corso.discard(nome)

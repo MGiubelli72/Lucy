@@ -86,27 +86,52 @@ class Sessioni:
 
 class Tentativi:
     """Errori di password di fila per nome utente, solo in memoria: dal quinto errore una pausa di
-    2^(n−5) secondi, con tetto a 300."""
+    2^(n−5) secondi, con tetto a 300. Per ogni nome c'è al massimo un tentativo in corso (`prenota`):
+    una raffica di richieste insieme non può aggirare la pausa."""
 
     def __init__(self, adesso: Callable[[], float] = time.monotonic):
         self._adesso = adesso
         self._lock = threading.Lock()
         self._errori: dict[str, tuple[int, float]] = {}  # nome -> (errori di fila, istante dell'ultimo)
+        self._in_corso: set[str] = set()
+
+    def _attesa(self, nome: str) -> int:
+        n, ultimo = self._errori.get(nome, (0, 0.0))
+        if n < ERRORI_SENZA_PAUSA:
+            return 0
+        pausa = min(2 ** (n - ERRORI_SENZA_PAUSA), PAUSA_MASSIMA)
+        return max(0, math.ceil(ultimo + pausa - self._adesso()))
 
     def attesa(self, nome: str) -> int:
         """Secondi ancora da aspettare; 0 se si può provare."""
         with self._lock:
-            n, ultimo = self._errori.get(nome, (0, 0.0))
-            if n < ERRORI_SENZA_PAUSA:
-                return 0
-            pausa = min(2 ** (n - ERRORI_SENZA_PAUSA), PAUSA_MASSIMA)
-            return max(0, math.ceil(ultimo + pausa - self._adesso()))
+            return self._attesa(nome)
+
+    def prenota(self, nome: str) -> int:
+        """Controlla la pausa e, se si può provare, segna un tentativo in corso (controllo e prenotazione
+        sono un'operazione sola). Restituisce 0 se il tentativo è prenotato; altrimenti i secondi da
+        aspettare (almeno 1 se un altro tentativo dello stesso nome non è ancora finito). Chi ha
+        prenotato deve chiudere con `errore`, `riuscito` o `rilascia`."""
+        with self._lock:
+            if (attesa := self._attesa(nome)) > 0:
+                return attesa
+            if nome in self._in_corso:
+                return 1
+            self._in_corso.add(nome)
+            return 0
 
     def errore(self, nome: str) -> None:
         with self._lock:
             n, _ = self._errori.get(nome, (0, 0.0))
             self._errori[nome] = (n + 1, self._adesso())
+            self._in_corso.discard(nome)
 
     def riuscito(self, nome: str) -> None:
         with self._lock:
             self._errori.pop(nome, None)
+            self._in_corso.discard(nome)
+
+    def rilascia(self, nome: str) -> None:
+        """Chiude un tentativo prenotato senza esito (errore interno): non conta come errore."""
+        with self._lock:
+            self._in_corso.discard(nome)

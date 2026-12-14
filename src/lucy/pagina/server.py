@@ -191,9 +191,13 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
         if not isinstance(nome, str) or not isinstance(password, str):
             raise ErroreApi(400, "richiesta non valida")
         chiave = normalizza_nome(nome)
-        if (attesa := tentativi.attesa(chiave)) > 0:
+        if (attesa := tentativi.prenota(chiave)) > 0:
             raise ErroreApi(429, f"troppi tentativi: riprova tra {attesa} secondi")
-        utente = await run_in_threadpool(utenti.accedi, nome, password)  # scrypt: lento, fuori dal loop
+        try:
+            utente = await run_in_threadpool(utenti.accedi, nome, password)  # scrypt: lento, fuori dal loop
+        except BaseException:
+            tentativi.rilascia(chiave)
+            raise
         if utente is None:
             tentativi.errore(chiave)
             raise ErroreApi(401, "nome utente o password errati")

@@ -152,3 +152,33 @@ def test_cookie_secure_dietro_https(app):
 def test_cookie_non_secure_in_http(client):
     r = client.post("/api/accesso", json={"nome": "marco", "password": "segreta-1"})
     assert "secure" not in r.headers["set-cookie"].lower() and "max-age=43200" in r.headers["set-cookie"].lower()
+
+
+def test_prenota_un_solo_tentativo_in_volo_per_nome():
+    t = [0.0]; tt = Tentativi(adesso=lambda: t[0])
+    assert tt.prenota("marco") == 0
+    assert tt.prenota("marco") >= 1             # il primo non è finito: gli altri aspettano
+    assert tt.prenota("anna") == 0              # altri nomi non c'entrano
+    tt.errore("marco"); assert tt.prenota("marco") == 0   # finito (un solo errore): si può riprovare
+
+
+def test_prenota_conta_gli_errori_e_rilascia():
+    t = [0.0]; tt = Tentativi(adesso=lambda: t[0])
+    for _ in range(5):
+        assert tt.prenota("marco") == 0; tt.errore("marco")
+    assert tt.prenota("marco") == 1             # pausa di 1 s dopo il quinto errore
+    t[0] += 1
+    assert tt.prenota("marco") == 0; tt.riuscito("marco")
+    assert tt.prenota("marco") == 0; tt.rilascia("marco")
+    assert tt.prenota("marco") == 0             # rilasciato senza esito (errore interno): non resta bloccato
+
+
+def test_raffica_in_parallelo_non_aggira_la_pausa(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    def prova(_):
+        return client.post("/api/accesso", json={"nome": "marco", "password": "no"}).status_code
+
+    with ThreadPoolExecutor(20) as ex:
+        stati = list(ex.map(prova, range(20)))
+    assert stati.count(401) <= 5 and set(stati) <= {401, 429}

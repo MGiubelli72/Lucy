@@ -6,6 +6,7 @@ from conftest import H, RICETTE, W
 from preflight.azioni.registry import tutte
 
 from lucy.correzioni import TabellaCorrezioni, TabellaNonValida, verifica
+from lucy.pagina.impostazioni import Operatore
 
 NOMI = {a.name for a in tutte()}
 
@@ -168,7 +169,7 @@ def test_la_pagina_passa_la_tabella_caricata_all_avvio(tmp_path, monkeypatch):
     conv.modello = FunctionModel(stream_function=stream)
 
     async def tutto():
-        return [e async for e in conv.rispondi(imp.operatori[0], "dimmi")]
+        return [e async for e in conv.rispondi(Operatore("op1", "Operatore 1", "O1"), "dimmi")]
 
     asyncio.run(tutto())
     assert visti == [conv.tabella]

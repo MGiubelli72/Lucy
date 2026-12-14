@@ -1,0 +1,154 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from lucy.pagina.impostazioni import Impostazioni
+from lucy.pagina.sessioni import Sessioni, Tentativi
+from lucy.pagina.utenti import Utenti
+
+from .test_server import app, client  # noqa: F401 (fixture)
+
+
+@pytest.fixture
+def imp(tmp_path, ricette) -> Impostazioni:
+    utenti = tmp_path / "utenti.json"
+    u = Utenti(utenti)
+    u.aggiungi("marco", "Marco", "MG", "operatore", "segreta-1")
+    u.aggiungi("anna", "Anna", "AN", "amministratore", "segreta-2")
+    return Impostazioni(dati=tmp_path / "dati", ricette=ricette, utenti=utenti)
+
+
+def entra(client, nome, password):
+    r = client.post("/api/accesso", json={"nome": nome, "password": password})
+    assert r.status_code == 200, r.text
+
+
+def test_accesso_giusto_e_io(client):
+    r = client.post("/api/accesso", json={"nome": "Marco", "password": "segreta-1"})
+    assert r.status_code == 200 and r.json()["operatore"] == {"id": "marco", "nome": "Marco", "sigla": "MG", "ruolo": "operatore"}
+    assert "httponly" in r.headers["set-cookie"].lower() and "samesite=strict" in r.headers["set-cookie"].lower()
+    io = client.get("/api/io").json()
+    assert io["operatore"]["id"] == "marco" and {o["id"] for o in io["operatori"]} == {"marco", "anna"}
+    assert "password" not in json.dumps(io)
+
+
+def test_io_elenca_anche_i_disattivati(client, imp):
+    entra(client, "marco", "segreta-1")
+    Utenti(imp.utenti).imposta_attivo("anna", False)
+    assert {o["id"] for o in client.get("/api/io").json()["operatori"]} == {"marco", "anna"}
+
+
+def test_accesso_sbagliato_stesso_messaggio(client):
+    a = client.post("/api/accesso", json={"nome": "marco", "password": "no"})
+    b = client.post("/api/accesso", json={"nome": "nessuno", "password": "no"})
+    assert a.status_code == b.status_code == 401
+    assert a.json() == b.json() == {"errore": "nome utente o password errati"}
+
+
+def test_accesso_richiesta_non_valida(client):
+    assert client.post("/api/accesso", json={"nome": "marco"}).status_code == 400
+    assert client.post("/api/accesso", json={"nome": 1, "password": 2}).status_code == 400
+    assert client.post("/api/accesso", json=[]).status_code == 400
+
+
+def test_pausa_dopo_cinque_errori(client):
+    for _ in range(5):
+        assert client.post("/api/accesso", json={"nome": "marco", "password": "no"}).status_code == 401
+    r = client.post("/api/accesso", json={"nome": "marco", "password": "segreta-1"})
+    assert r.status_code == 429 and "riprova tra" in r.json()["errore"]
+    assert client.post("/api/accesso", json={"nome": "anna", "password": "segreta-2"}).status_code == 200
+
+
+def test_tentativi_pausa_crescente_con_tetto():
+    t = [0.0]; tt = Tentativi(adesso=lambda: t[0])
+    for _ in range(4):
+        tt.errore("marco")
+    assert tt.attesa("marco") == 0
+    tt.errore("marco"); assert tt.attesa("marco") == 1            # 2^0
+    t[0] += 1; assert tt.attesa("marco") == 0
+    tt.errore("marco"); assert tt.attesa("marco") == 2            # 2^1
+    t[0] += 1; assert tt.attesa("marco") == 1
+    for _ in range(20):
+        tt.errore("marco")
+    assert tt.attesa("marco") == 300                              # tetto
+    tt.riuscito("marco"); assert tt.attesa("marco") == 0
+    assert tt.attesa("altro") == 0
+
+
+@pytest.mark.parametrize("metodo,percorso", [
+    ("GET", "/api/io"), ("GET", "/api/coda"), ("GET", "/api/eventi"), ("POST", "/api/chat"),
+    ("POST", "/api/chat/ferma"), ("POST", "/api/consegne"), ("GET", "/api/file/x/scarica"),
+    ("GET", "/api/file/x/miniatura"), ("POST", "/api/file/x/riprova"),
+    ("GET", "/api/consegne/x/immagini/a.png")])
+def test_ogni_api_senza_sessione_401(client, metodo, percorso):
+    assert client.request(metodo, percorso, json={} if metodo == "POST" else None).status_code == 401
+
+
+def test_configurazione_senza_operatori(client):
+    assert "operatori" not in client.get("/api/configurazione").json()
+
+
+def test_operatore_non_si_sceglie_piu(client):
+    assert client.post("/api/operatore", json={"id": "marco"}).status_code in (404, 405)
+
+
+def test_esci_chiude_la_sessione_sul_server(client):
+    entra(client, "marco", "segreta-1"); token = client.cookies.get("sessione")
+    assert client.delete("/api/io").status_code == 200
+    client.cookies.set("sessione", token)            # il vecchio cookie non vale più
+    assert client.get("/api/io").status_code == 401
+
+
+def test_esci_senza_sessione_200(client):
+    assert client.delete("/api/io").status_code == 200
+
+
+def test_sessione_scade_dopo_12_ore(tmp_path):
+    t = [1000.0]; s = Sessioni(tmp_path / "s.json", 43200, adesso=lambda: t[0])
+    tok = s.crea("marco"); t[0] += 43199; assert s.leggi(tok)[0] == "marco"
+    t[0] += 2; assert s.leggi(tok) is None
+
+
+def test_sessioni_scadute_tolte_alla_creazione(tmp_path):
+    t = [1000.0]; s = Sessioni(tmp_path / "s.json", 100, adesso=lambda: t[0])
+    s.crea("marco"); t[0] += 101; s.crea("anna")
+    assert len(json.loads((tmp_path / "s.json").read_text())["sessioni"]) == 1
+
+
+def test_sessioni_sopravvivono_al_riavvio(tmp_path):
+    tok = Sessioni(tmp_path / "s.json", 43200).crea("marco")
+    assert Sessioni(tmp_path / "s.json", 43200).leggi(tok)[0] == "marco"
+    assert tok not in (tmp_path / "s.json").read_text()
+    assert (tmp_path / "s.json").stat().st_mode & 0o777 == 0o600
+
+
+def test_leggi_e_chiudi_senza_token(tmp_path):
+    s = Sessioni(tmp_path / "s.json", 100)
+    assert s.leggi(None) is None and s.leggi("falso") is None
+    s.chiudi(None); s.chiudi("falso")
+
+
+def test_disattivato_perde_la_sessione(client, imp):
+    entra(client, "marco", "segreta-1")
+    Utenti(imp.utenti).imposta_attivo("marco", False)
+    assert client.get("/api/coda").status_code == 401
+
+
+def test_password_cambiata_chiude_le_sessioni_precedenti(client, imp):
+    entra(client, "marco", "segreta-1")
+    Utenti(imp.utenti).cambia_password("marco", "nuova-segreta")
+    assert client.get("/api/coda").status_code == 401
+    entra(client, "marco", "nuova-segreta"); assert client.get("/api/coda").status_code == 200
+
+
+def test_cookie_secure_dietro_https(app):
+    # Senza Origin: con quella https la protezione di oggi risponde 403 (le regole di Origin dietro Caddy sono del Task 3).
+    with TestClient(app, base_url="https://127.0.0.1:8100") as c:
+        r = c.post("/api/accesso", json={"nome": "marco", "password": "segreta-1"})
+        assert r.status_code == 200 and "secure" in r.headers["set-cookie"].lower()
+
+
+def test_cookie_non_secure_in_http(client):
+    r = client.post("/api/accesso", json={"nome": "marco", "password": "segreta-1"})
+    assert "secure" not in r.headers["set-cookie"].lower() and "max-age=43200" in r.headers["set-cookie"].lower()

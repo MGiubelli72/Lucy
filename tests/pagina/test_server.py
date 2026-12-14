@@ -6,9 +6,10 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic_ai.models.function import FunctionModel
 
-from lucy.pagina.impostazioni import Impostazioni, Operatore
+from lucy.pagina.impostazioni import Impostazioni
 from lucy.pagina.lavori import cartella_consegna
 from lucy.pagina.server import crea_app
+from lucy.pagina.utenti import Utenti
 from lucy.prova.pdf_sintetici import pagina
 
 W, H = 500, 700
@@ -19,9 +20,21 @@ async def _risposta_finta(messaggi, info):  # il modello serve solo alla chat (T
     yield "ciao"
 
 
+PASSWORD = "segreta-prova"
+
+
+def crea_utenti(percorso: Path) -> Path:
+    """File degli utenti di prova: op1 e op2 (operatori), con la stessa password."""
+    u = Utenti(percorso)
+    u.aggiungi("op1", "Operatore 1", "O1", "operatore", PASSWORD)
+    u.aggiungi("op2", "Operatore 2", "O2", "operatore", PASSWORD)
+    return percorso
+
+
 @pytest.fixture
 def imp(tmp_path, ricette) -> Impostazioni:
-    return Impostazioni(dati=tmp_path / "dati", ricette=ricette, limite_mb=1)
+    return Impostazioni(dati=tmp_path / "dati", ricette=ricette, limite_mb=1,
+                        utenti=crea_utenti(tmp_path / "utenti.json"))
 
 
 @pytest.fixture
@@ -43,7 +56,7 @@ def pdf_buono(tmp_path) -> bytes:
 
 
 def entra(client, operatore: str) -> None:
-    r = client.post("/api/operatore", json={"id": operatore})
+    r = client.post("/api/accesso", json={"nome": operatore, "password": PASSWORD})
     assert r.status_code == 200, r.text
 
 
@@ -85,57 +98,43 @@ def leggi_eventi(client, n: int, **kw) -> list[dict]:
 def test_configurazione(client):
     d = client.get("/api/configurazione").json()
     assert d["nome_soluzione"] == "Graphic AI" and d["nome_assistente"] == "Lucy"
-    assert d["operatori"] == [{"id": "op1", "nome": "Operatore 1", "sigla": "O1"},
-                              {"id": "op2", "nome": "Operatore 2", "sigla": "O2"}]
+    assert "operatori" not in d
     assert d["limite_mb"] == 1 and d["limite_totale_mb"] == 2000
 
 
-def test_senza_operatore_401(client):
+def test_senza_sessione_401(client):
     r = client.get("/api/coda")
     assert r.status_code == 401 and r.json()["errore"]
     assert client.get("/api/io").status_code == 401
     assert client.get("/api/eventi").status_code == 401
 
 
-def test_operatore_sconosciuto_400(client):
-    r = client.post("/api/operatore", json={"id": "nessuno"})
-    assert r.status_code == 400 and "operatore" in r.json()["errore"]
-    assert client.post("/api/operatore", json={"x": 1}).status_code == 400
-
-
-def test_operatore_cookie(client):
-    r = client.post("/api/operatore", json={"id": "op2"})
-    cookie = r.headers["set-cookie"].lower()
-    assert "operatore=op2" in cookie and "httponly" in cookie and "samesite=strict" in cookie and "path=/" in cookie
-    assert client.get("/api/io").json() == {"operatore": {"id": "op2", "nome": "Operatore 2", "sigla": "O2"}}
-    client.cookies.clear()
-    client.cookies.set("operatore", "falso")
+def test_cookie_falso_401(client):
+    client.cookies.set("sessione", "falso")
     assert client.get("/api/io").status_code == 401
 
 
 def test_impostazioni_da_ambiente(monkeypatch, tmp_path):
-    ops = tmp_path / "operatori.json"
-    ops.write_text(json.dumps([{"id": "m", "nome": "Marco", "sigla": "MG"}]), encoding="utf-8")
     monkeypatch.setenv("LUCY_DATI", str(tmp_path / "d"))
     monkeypatch.setenv("LUCY_PORTA", "8200")
     monkeypatch.setenv("LUCY_LIMITE_MB", "20")
     monkeypatch.setenv("LUCY_LIMITE_TOTALE_MB", "4000")
-    monkeypatch.setenv("LUCY_OPERATORI", str(ops))
+    monkeypatch.setenv("LUCY_UTENTI", str(tmp_path / "u.json"))
     monkeypatch.setenv("LUCY_HOST_AMMESSI", "pgx1.local, 192.168.1.5")
     i = Impostazioni.da_ambiente()
     assert i.dati == tmp_path / "d" and i.porta == 8200 and i.limite_mb == 20
     assert i.limite_totale_mb == 4000
-    assert i.operatori == [Operatore("m", "Marco", "MG")]
+    assert i.utenti == tmp_path / "u.json" and i.sessione_secondi == 43200
     assert i.host_ammessi == ["pgx1.local", "192.168.1.5"]
 
 
 def test_impostazioni_predefinite(monkeypatch):
-    for v in ("LUCY_DATI", "LUCY_PORTA", "LUCY_LIMITE_MB", "LUCY_LIMITE_TOTALE_MB", "LUCY_OPERATORI", "LUCY_HOST_AMMESSI"):
+    for v in ("LUCY_DATI", "LUCY_PORTA", "LUCY_LIMITE_MB", "LUCY_LIMITE_TOTALE_MB", "LUCY_UTENTI", "LUCY_HOST_AMMESSI"):
         monkeypatch.delenv(v, raising=False)
     i = Impostazioni.da_ambiente()
     assert i.dati == Path("dati-pagina") and i.host == "127.0.0.1" and i.porta == 8100 and i.limite_mb == 500
     assert i.limite_totale_mb == 2000
-    assert [o.sigla for o in i.operatori] == ["O1", "O2"] and i.host_ammessi == []
+    assert i.utenti == Path("dati-pagina") / "utenti.json" and i.host_ammessi == []
 
 
 # --- caricamento e coda ------------------------------------------------------------------
@@ -497,7 +496,7 @@ def test_esci_cancella_il_cookie(client):
     assert client.get("/api/io").status_code == 200
     r = client.delete("/api/io")
     assert r.status_code == 200
-    assert "operatore=" in r.headers["set-cookie"].lower() and "max-age=0" in r.headers["set-cookie"].lower()
+    assert "sessione=" in r.headers["set-cookie"].lower() and "max-age=0" in r.headers["set-cookie"].lower()
     assert client.get("/api/io").status_code == 401
 
 

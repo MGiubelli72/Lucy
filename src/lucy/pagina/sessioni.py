@@ -1,0 +1,112 @@
+"""Sessioni di accesso sul server e pausa dopo gli errori di password.
+
+Nel file delle sessioni non c'è mai il token: solo il suo sha256, con l'utente, l'istante di creazione e la
+scadenza (secondi Unix). Il token vero sta solo nel cookie del browser. Le sessioni sopravvivono al riavvio.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import secrets
+import tempfile
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+ERRORI_SENZA_PAUSA = 5  # dal sesto tentativo di fila sbagliato, pausa crescente
+PAUSA_MASSIMA = 300
+
+
+def _impronta(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+class Sessioni:
+    def __init__(self, percorso: Path, durata: int, adesso: Callable[[], float] = time.time):
+        self.percorso = Path(percorso)
+        self.durata = durata
+        self._adesso = adesso
+        self._lock = threading.Lock()
+        self._sessioni: dict[str, dict] = self._carica()
+
+    def _carica(self) -> dict[str, dict]:
+        try:
+            dati = json.loads(self.percorso.read_text(encoding="utf-8"))
+            return {str(k): v for k, v in dati.get("sessioni", {}).items()}
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError, AttributeError):
+            return {}  # file illeggibile: nessuno ha più una sessione, si accede di nuovo
+
+    def _salva(self) -> None:
+        self.percorso.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporaneo = tempfile.mkstemp(dir=self.percorso.parent, prefix=self.percorso.name + ".", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump({"sessioni": self._sessioni}, f, indent=2)
+            os.chmod(temporaneo, 0o600)
+            os.replace(temporaneo, self.percorso)
+        except BaseException:
+            try:
+                os.unlink(temporaneo)
+            except FileNotFoundError:
+                pass
+            raise
+
+    def crea(self, utente_id: str) -> str:
+        token = secrets.token_urlsafe(32)
+        with self._lock:
+            ora = self._adesso()
+            self._sessioni = {k: v for k, v in self._sessioni.items() if v["scade"] > ora}
+            self._sessioni[_impronta(token)] = {"utente": utente_id, "creata": ora, "scade": ora + self.durata}
+            self._salva()
+        return token
+
+    def leggi(self, token: str | None) -> tuple[str, float] | None:
+        """`(utente_id, creata)` se la sessione esiste e non è scaduta."""
+        if not token:
+            return None
+        with self._lock:
+            s = self._sessioni.get(_impronta(token))
+            if s is None or s["scade"] <= self._adesso():
+                return None
+            return s["utente"], s["creata"]
+
+    def chiudi(self, token: str | None) -> None:
+        if not token:
+            return
+        with self._lock:
+            if self._sessioni.pop(_impronta(token), None) is not None:
+                self._salva()
+
+
+class Tentativi:
+    """Errori di password di fila per nome utente, solo in memoria: dal quinto errore una pausa di
+    2^(n−5) secondi, con tetto a 300."""
+
+    def __init__(self, adesso: Callable[[], float] = time.monotonic):
+        self._adesso = adesso
+        self._lock = threading.Lock()
+        self._errori: dict[str, tuple[int, float]] = {}  # nome -> (errori di fila, istante dell'ultimo)
+
+    def attesa(self, nome: str) -> int:
+        """Secondi ancora da aspettare; 0 se si può provare."""
+        with self._lock:
+            n, ultimo = self._errori.get(nome, (0, 0.0))
+            if n < ERRORI_SENZA_PAUSA:
+                return 0
+            pausa = min(2 ** (n - ERRORI_SENZA_PAUSA), PAUSA_MASSIMA)
+            return max(0, math.ceil(ultimo + pausa - self._adesso()))
+
+    def errore(self, nome: str) -> None:
+        with self._lock:
+            n, _ = self._errori.get(nome, (0, 0.0))
+            self._errori[nome] = (n + 1, self._adesso())
+
+    def riuscito(self, nome: str) -> None:
+        with self._lock:
+            self._errori.pop(nome, None)

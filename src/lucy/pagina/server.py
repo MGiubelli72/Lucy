@@ -1,4 +1,4 @@
-"""Server della pagina operatore: operatori, coda, caricamento delle consegne, eventi in diretta (SSE) e file.
+"""Server della pagina operatore: accesso con password, coda, caricamento delle consegne, eventi in diretta (SSE) e file.
 
 Le chiamate alla `Coda` e ai `Lavori` (scritture con fsync, lock) girano nel threadpool, mai nel loop.
 """
@@ -35,11 +35,13 @@ from lucy.pagina.coda import Coda, Evento, TransizioneNonValida
 from lucy.pagina.finto import modello_finto
 from lucy.pagina.impostazioni import Impostazioni, Operatore
 from lucy.pagina.lavori import Lavori, analizza_file, cartella_consegna, percorso_miniatura
+from lucy.pagina.sessioni import Sessioni, Tentativi
 from lucy.pagina.sicurezza import ProtezioneMiddleware
+from lucy.pagina.utenti import Utente, Utenti, normalizza_nome
 
 INTERFACCIA = Path(__file__).resolve().parents[3] / "interfaccia" / "dist"
 NON_COMPILATA = "Interfaccia non compilata: cd interfaccia && npm run build"
-COOKIE = "operatore"
+COOKIE = "sessione"
 PING_SECONDI = 15
 MAX_FILE_CARICATI = 10_000
 MOTIVO_NON_RIUSCITO = "caricamento non riuscito"
@@ -107,6 +109,9 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
     consegne_dir = dati / "consegne"
     arrivi_dir = dati / "arrivi"  # file appena ricevuti, prima di avere una consegna
     coda = Coda(dati)
+    utenti = Utenti(imp.utenti)
+    sessioni = Sessioni(dati / "sessioni.json", imp.sessione_secondi)
+    tentativi = Tentativi()
     conversazioni = Conversazioni(coda, imp, modello)  # verifica la tabella delle correzioni: se è rotta non parte
 
     @asynccontextmanager
@@ -125,6 +130,8 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
                   openapi_url=None)
     app.state.impostazioni = imp
     app.state.coda = coda
+    app.state.utenti = utenti
+    app.state.sessioni = sessioni
     app.state.modello = modello
     app.state.conversazioni = conversazioni
     app.state.durata_eventi = None  # solo per i test: chiude il flusso SSE dopo tanti secondi
@@ -146,11 +153,19 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
         return JSONResponse({"errore": errore}, status_code=e.status_code, headers=e.headers)
 
     # --- aiuti ---
+    def utente_di(request: Request) -> Utente:
+        scaduta = ErroreApi(401, "sessione scaduta o assente: accedi di nuovo")
+        sessione = sessioni.leggi(request.cookies.get(COOKIE))
+        if sessione is None:
+            raise scaduta
+        utente_id, creata = sessione
+        utente = utenti.utente(utente_id)
+        if utente is None or not utente.attivo or creata < utente.password_cambiata:
+            raise scaduta
+        return utente
+
     def chi(request: Request) -> Operatore:
-        op = imp.operatore(request.cookies.get(COOKIE))
-        if op is None:
-            raise ErroreApi(401, "scegli prima chi sei")
-        return op
+        return utente_di(request).operatore()
 
     def file_o_404(file_id: str):
         try:
@@ -158,34 +173,46 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
         except KeyError:
             raise ErroreApi(404, "file non trovato") from None
 
-    # --- configurazione e operatore ---
+    # --- configurazione e accesso ---
     @app.get("/api/configurazione")
     def configurazione():
         return {"nome_soluzione": imp.nome_soluzione, "nome_assistente": imp.nome_assistente,
-                "operatori": [o.to_dict() for o in imp.operatori], "limite_mb": imp.limite_mb,
-                "limite_totale_mb": imp.limite_totale_mb,
+                "limite_mb": imp.limite_mb, "limite_totale_mb": imp.limite_totale_mb,
                 "conferma_secondi": imp.conferma_secondi}
 
-    @app.post("/api/operatore")
-    async def scegli_operatore(request: Request):
+    @app.post("/api/accesso")
+    async def accesso(request: Request):
         try:
             corpo = await request.json()
         except ValueError:
             raise ErroreApi(400, "richiesta non valida") from None
-        op = imp.operatore(corpo.get("id") if isinstance(corpo, dict) else None)
-        if op is None:
-            raise ErroreApi(400, "operatore sconosciuto")
-        r = JSONResponse({"operatore": op.to_dict()})
-        r.set_cookie(COOKIE, op.id, httponly=True, samesite="strict", path="/")
+        nome = corpo.get("nome") if isinstance(corpo, dict) else None
+        password = corpo.get("password") if isinstance(corpo, dict) else None
+        if not isinstance(nome, str) or not isinstance(password, str):
+            raise ErroreApi(400, "richiesta non valida")
+        chiave = normalizza_nome(nome)
+        if (attesa := tentativi.attesa(chiave)) > 0:
+            raise ErroreApi(429, f"troppi tentativi: riprova tra {attesa} secondi")
+        utente = await run_in_threadpool(utenti.accedi, nome, password)  # scrypt: lento, fuori dal loop
+        if utente is None:
+            tentativi.errore(chiave)
+            raise ErroreApi(401, "nome utente o password errati")
+        tentativi.riuscito(chiave)
+        token = await run_in_threadpool(sessioni.crea, utente.id)
+        r = JSONResponse({"operatore": utente.to_dict_pubblico()})
+        r.set_cookie(COOKIE, token, max_age=imp.sessione_secondi, httponly=True, samesite="strict", path="/",
+                     secure=request.url.scheme == "https")
         return r
 
     @app.get("/api/io")
     def io(request: Request):
-        return {"operatore": chi(request).to_dict()}
+        return {"operatore": utente_di(request).to_dict_pubblico(),
+                "operatori": [{"id": u.id, "nome": u.nome, "sigla": u.sigla} for u in utenti.elenco()]}
 
     @app.delete("/api/io")
-    def esci():
-        """Esci: cancella il cookie dell'operatore (in futuro: fine della sessione di accesso)."""
+    def esci(request: Request):
+        """Esci: chiude la sessione sul server e cancella il cookie (200 anche senza sessione)."""
+        sessioni.chiudi(request.cookies.get(COOKIE))
         r = JSONResponse({"ok": True})
         r.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
         return r

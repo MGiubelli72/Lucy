@@ -21,6 +21,7 @@ lucy-mcp = "lucy.mcp_server:main"
 lucy-chat = "lucy.chat_cli:main"
 lucy-prova = "lucy.prova.esegui:main"
 lucy-pagina = "lucy.pagina.avvio:main"
+lucy-utenti = "lucy.pagina.utenti:main"
 
 [build-system]
 requires = ["uv_build>=0.11.7,<0.12.0"]

@@ -208,28 +208,53 @@ def test_nome_valido_ma_inesistente_conta_i_tentativi(client):
     assert list(client.app.state.tentativi._errori) == ["nessuno"]
 
 
-def test_tentativi_non_cresce_senza_limite():
+def test_nome_fermo_a_lungo_non_si_azzera():
     t = [0.0]; tt = Tentativi(adesso=lambda: t[0])
-    for i in range(1000):
-        assert tt.prenota(f"nome{i}") == 0
-        tt.errore(f"nome{i}")
-    assert len(tt._errori) == 1000  # dentro i 300 s si ricordano tutti
-    t[0] = 301.0
-    tt.prenota("ultimo"); tt.errore("ultimo")
-    assert set(tt._errori) == {"ultimo"}  # pausa scaduta da più di 300 s: voci tolte
-
-
-def test_tentativi_non_toglie_chi_e_ancora_in_pausa():
-    t = [0.0]; tt = Tentativi(adesso=lambda: t[0])
-    for _ in range(14):  # pausa al tetto di 300 s
+    for _ in range(4):
         tt.prenota("marco"); tt.errore("marco")
-    t[0] = 400.0  # pausa finita da 100 s: la voce resta, il contatore non riparte da zero
-    tt.prenota("altro"); tt.errore("altro")
-    assert "marco" in tt._errori
-    assert tt.attesa("marco") == 0
-    t[0] = 700.0  # pausa finita da più di 300 s
-    tt.prenota("altro"); tt.errore("altro")
-    assert "marco" not in tt._errori
+    t[0] = 10_000.0
+    assert tt.prenota("marco") == 0
+    tt.errore("marco")  # 5° errore: il conteggio non è ripartito da zero
+    assert tt._errori["marco"][0] == 5
+    assert tt.prenota("marco") == 1  # ora è in pausa (2^0 = 1 s)
+
+
+def test_tentativi_rispetta_il_tetto():
+    t = [0.0]; tt = Tentativi(adesso=lambda: t[0], massimo=3)
+    for i in range(50):
+        t[0] = float(i)
+        tt.prenota(f"n{i}"); tt.errore(f"n{i}")
+        assert len(tt._errori) <= 3
+    assert set(tt._errori) == {"n47", "n48", "n49"}  # restano i più recenti
+
+
+def test_tetto_toglie_prima_chi_non_e_in_pausa():
+    t = [0.0]; tt = Tentativi(adesso=lambda: t[0], massimo=3)
+    for _ in range(6):  # "pausa" è il più vecchio ed è in pausa
+        tt.prenota("pausa"); tt.errore("pausa")
+    t[0] = 1.0; tt.prenota("a"); tt.errore("a")
+    t[0] = 2.0; tt.prenota("b"); tt.errore("b")
+    t[0] = 3.0; tt.prenota("c"); tt.errore("c")  # tetto: esce "a" (più vecchia senza pausa)
+    assert set(tt._errori) == {"pausa", "b", "c"}
+    t[0] = 4.0; tt.prenota("d"); tt.errore("d")
+    assert set(tt._errori) == {"pausa", "c", "d"}
+
+
+def test_tetto_pieno_di_nomi_in_pausa_toglie_i_piu_vecchi():
+    t = [0.0]; tt = Tentativi(adesso=lambda: t[0], massimo=2)
+    for i, nome in enumerate(["x", "y"]):
+        t[0] = float(i)
+        for _ in range(5):
+            tt.errore(nome)
+    t[0] = 10.0; tt.prenota("z"); tt.errore("z")
+    assert set(tt._errori) == {"y", "z"} and len(tt._errori) == 2
+
+
+def test_nome_presente_non_viene_tolto_dal_tetto():
+    t = [0.0]; tt = Tentativi(adesso=lambda: t[0], massimo=2)
+    tt.errore("a"); t[0] = 1.0; tt.errore("b")
+    t[0] = 2.0; tt.errore("a")  # già presente: nessuna rimozione
+    assert tt._errori["a"][0] == 2 and set(tt._errori) == {"a", "b"}
 
 
 def test_messaggio_429_singolare_e_plurale(client):

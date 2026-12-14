@@ -19,7 +19,7 @@ from pathlib import Path
 
 ERRORI_SENZA_PAUSA = 5  # dal sesto tentativo di fila sbagliato, pausa crescente
 PAUSA_MASSIMA = 300
-DIMENTICA_DOPO = 300  # una voce con la pausa scaduta da più di tanti secondi è tolta dalla memoria
+MASSIMO_NOMI = 10_000  # tetto alle voci in memoria; il conteggio non si azzera mai per inattività
 
 
 def _impronta(token: str) -> str:
@@ -90,8 +90,9 @@ class Tentativi:
     2^(n−5) secondi, con tetto a 300. Per ogni nome c'è al massimo un tentativo in corso (`prenota`):
     una raffica di richieste insieme non può aggirare la pausa."""
 
-    def __init__(self, adesso: Callable[[], float] = time.monotonic):
+    def __init__(self, adesso: Callable[[], float] = time.monotonic, massimo: int = MASSIMO_NOMI):
         self._adesso = adesso
+        self._massimo = massimo
         self._lock = threading.Lock()
         self._errori: dict[str, tuple[int, float]] = {}  # nome -> (errori di fila, istante dell'ultimo)
         self._in_corso: set[str] = set()
@@ -120,13 +121,12 @@ class Tentativi:
             self._in_corso.add(nome)
             return 0
 
-    def _pota(self) -> None:
-        """Toglie le voci la cui pausa è finita da più di DIMENTICA_DOPO secondi: la memoria resta limitata."""
-        adesso = self._adesso()
-        scadute = [k for k, (n, ultimo) in self._errori.items()
-                   if ultimo + self._pausa(n) + DIMENTICA_DOPO < adesso]
-        for k in scadute:
-            del self._errori[k]
+    def _fai_posto(self) -> None:
+        """Con il tetto raggiunto toglie la voce più vecchia tra quelle senza pausa (meno di 5 errori);
+        solo se non ce ne sono, la più vecchia in assoluto."""
+        while len(self._errori) >= self._massimo:
+            candidate = [k for k, (n, _) in self._errori.items() if n < ERRORI_SENZA_PAUSA] or list(self._errori)
+            del self._errori[min(candidate, key=lambda k: self._errori[k][1])]
 
     @staticmethod
     def _pausa(n: int) -> int:
@@ -134,8 +134,9 @@ class Tentativi:
 
     def errore(self, nome: str) -> None:
         with self._lock:
-            self._pota()
             n, _ = self._errori.get(nome, (0, 0.0))
+            if nome not in self._errori:
+                self._fai_posto()
             self._errori[nome] = (n + 1, self._adesso())
             self._in_corso.discard(nome)
 

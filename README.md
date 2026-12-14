@@ -80,11 +80,28 @@ provarla davvero: il browser manda `Origin: http://localhost:5173`, che il serve
 | `LUCY_PORTA` | porta del server (in ascolto solo su 127.0.0.1) | `8100` |
 | `LUCY_LIMITE_MB` | limite per file caricato | `500` |
 | `LUCY_LIMITE_TOTALE_MB` | limite del totale di una consegna | `2000` |
-| `LUCY_OPERATORI` | file JSON con `[{"id","nome","sigla"}]` | Operatore 1, Operatore 2 |
-| `LUCY_HOST_AMMESSI` | altri nomi `Host` ammessi, separati da virgola | nessuno |
+| `LUCY_UTENTI` | file degli utenti (vedi «Utenti e accesso») | `<LUCY_DATI>/utenti.json` |
+| `LUCY_HOST_AMMESSI` | altri `Host` ammessi, separati da virgola, con porta esplicita (es. `192.168.1.37:8444`); senza porta vale quella di uvicorn | nessuno |
 | `LUCY_MODELLO_FINTO` | `1` = modello finto, senza rete | spento |
 
 Più le variabili del modello (`LUCY_MODELLO_URL`, `LUCY_MODELLO`, `LUCY_MODELLO_CHIAVE`, `LUCY_RICETTE`).
+
+## Utenti e accesso
+
+Per usare la pagina serve un utente con password. Gli utenti stanno nel file `LUCY_UTENTI` (password
+salvate solo come hash scrypt, mai in chiaro) e si gestiscono con `lucy-utenti`:
+
+```sh
+uv run lucy-utenti aggiungi op1 --nome "Operatore 1" --sigla O1 [--amministratore]   # chiede la password
+uv run lucy-utenti password op1        # cambia la password
+uv run lucy-utenti disattiva op1       # blocca l'accesso
+uv run lucy-utenti riattiva op1
+uv run lucy-utenti elenco
+```
+
+Con `--file PERCORSO` (prima del sottocomando) si sceglie un altro file; con `--password-stdin` la password
+si legge dallo standard input invece di chiederla (usato dalle prove). La password non va mai passata come
+argomento. La sessione dura 12 ore fisse dall'accesso, poi si rientra con la password.
 
 **Con il modello vero sulla PGX.** Si apre il tunnel verso vLLM e si punta la pagina sulla porta locale:
 

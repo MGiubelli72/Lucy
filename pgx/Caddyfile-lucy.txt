@@ -1,0 +1,15 @@
+# Blocco da aggiungere in fondo a ~/comfyui/caddy/Caddyfile sulla PGX (dopo quello di ComfyUI).
+# Stessa CA limitata a 192.168.1.37 e thinkstationpgx-dc6a.local; nessuna basic_auth: il login lo fa Lucy.
+# Caddy gira con --network host: raggiunge 127.0.0.1:8100 e Lucy si fida del suo X-Forwarded-Proto (cookie Secure).
+
+https://{$COMFY_HOST}:8444, https://{$COMFY_NOME}:8444 {
+	tls internal
+
+	reverse_proxy 127.0.0.1:8100 {
+		# eventi in diretta (SSE) e risposte della chat subito; caricamenti grandi
+		flush_interval -1
+		transport http {
+			read_timeout 15m
+		}
+	}
+}

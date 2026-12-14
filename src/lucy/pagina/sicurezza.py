@@ -12,7 +12,9 @@ _SICURI = {"GET", "HEAD"}
 
 
 def host_ammessi(imp) -> set[str]:
-    return {f"{h}:{imp.porta}" for h in ("127.0.0.1", "localhost", imp.host, *imp.host_ammessi)}
+    """Voci con porta esplicita (es. `192.168.1.37:8444`, dietro Caddy) restano così; le altre prendono `imp.porta`."""
+    return {h if ":" in h else f"{h}:{imp.porta}"
+            for h in ("127.0.0.1", "localhost", imp.host, *imp.host_ammessi)}
 
 
 def controlla(request: Request) -> str | None:
@@ -26,7 +28,8 @@ def controlla(request: Request) -> str | None:
         return None
     origine = request.headers.get("origin")
     if origine is not None:
-        if not origine.startswith("http://") or origine[len("http://"):].lower() not in ammessi:
+        schema, sep, resto = origine.partition("://")
+        if schema.lower() not in ("http", "https") or not sep or resto.lower() not in ammessi:
             return "richiesta da un'altra pagina non ammessa"
     tipo = request.headers.get("content-type", "").split(";")[0].strip().lower()
     ha_corpo = (request.headers.get("content-length", "0") not in ("", "0")

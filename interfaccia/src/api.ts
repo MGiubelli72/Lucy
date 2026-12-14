@@ -7,6 +7,7 @@ export interface Operatore {
   id: string
   nome: string
   sigla: string
+  ruolo?: 'operatore' | 'amministratore'
 }
 
 export interface Consegna {
@@ -33,7 +34,6 @@ export interface FileCoda {
 export interface Configurazione {
   nome_soluzione: string
   nome_assistente: string
-  operatori: Operatore[]
   limite_mb: number
   limite_totale_mb: number
   conferma_secondi: number
@@ -60,9 +60,20 @@ export class ErroreApi extends Error {
   }
 }
 
+let allaSessioneScaduta: (() => void) | null = null
+
+/** Registra (o toglie, con null) la funzione chiamata a ogni 401 di una API protetta. */
+export function suSessioneScaduta(fn: (() => void) | null): void {
+  allaSessioneScaduta = fn
+}
+
+// /api/accesso e /api/io gestiscono il 401 da sé: là è una risposta normale, non una sessione scaduta.
+const SENZA_AVVISO_401 = ['/api/accesso', '/api/io']
+
 async function chiama<T>(percorso: string, opzioni?: RequestInit): Promise<T> {
   const r = await fetch(percorso, opzioni)
   if (!r.ok) {
+    if (r.status === 401 && !SENZA_AVVISO_401.includes(percorso)) allaSessioneScaduta?.()
     let messaggio = `errore ${r.status}`
     let rifiutati: Rifiutato[] = []
     try {
@@ -79,26 +90,27 @@ async function chiama<T>(percorso: string, opzioni?: RequestInit): Promise<T> {
 
 export const configurazione = () => chiama<Configurazione>('/api/configurazione')
 
-/** L'operatore scelto (cookie), o null se non ne è ancora stato scelto uno. */
-export async function io(): Promise<Operatore | null> {
+/** Chi è entrato (cookie di sessione) e l'elenco degli operatori, o null se non c'è una sessione. */
+export async function io(): Promise<{ operatore: Operatore; operatori: Operatore[] } | null> {
   try {
-    return (await chiama<{ operatore: Operatore }>('/api/io')).operatore
+    return await chiama<{ operatore: Operatore; operatori: Operatore[] }>('/api/io')
   } catch (e) {
     if (e instanceof ErroreApi && e.stato === 401) return null
     throw e
   }
 }
 
-export async function scegliOperatore(id: string): Promise<Operatore> {
-  const r = await chiama<{ operatore: Operatore }>('/api/operatore', {
+/** Accesso con nome utente e password; lancia ErroreApi (401 dati errati, 429 troppi tentativi). */
+export async function accedi(nome: string, password: string): Promise<Operatore> {
+  const r = await chiama<{ operatore: Operatore }>('/api/accesso', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id }),
+    body: JSON.stringify({ nome, password }),
   })
   return r.operatore
 }
 
-/** Esci: il server cancella il cookie dell'operatore. */
+/** Esci: il server chiude la sessione e cancella il cookie. */
 export async function esci(): Promise<void> {
   await chiama<{ ok: boolean }>('/api/io', { method: 'DELETE' })
 }
@@ -197,6 +209,7 @@ export async function* inviaMessaggio(testo: string): AsyncGenerator<EventoChat>
     body: JSON.stringify({ messaggio: testo }),
   })
   if (!r.ok) {
+    if (r.status === 401) allaSessioneScaduta?.()
     let messaggio = `errore ${r.status}`
     try {
       const corpo = await r.json()

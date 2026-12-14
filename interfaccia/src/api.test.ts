@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { carica, ErroreApi, esci, inviaMessaggio, leggiFlusso, type EventoChat } from './api'
+import { accedi, carica, coda, ErroreApi, ferma, esci, inviaMessaggio, io, leggiFlusso, suSessioneScaduta, type EventoChat } from './api'
 
 function flusso(pezzi: string[]): Response {
   const codifica = new TextEncoder()
@@ -93,5 +93,36 @@ describe('JSON malformato e uscita', () => {
     vi.stubGlobal('fetch', fetchFinto)
     await esci()
     expect(fetchFinto).toHaveBeenCalledWith('/api/io', { method: 'DELETE' })
+  })
+})
+
+describe('sessione scaduta', () => {
+  const r401 = () => new Response('{"errore":"sessione scaduta o assente: accedi di nuovo"}', { status: 401 })
+  afterEach(() => suSessioneScaduta(null))
+
+  test('un 401 da una API protetta (anche ferma) invoca il callback', async () => {
+    const cb = vi.fn()
+    suSessioneScaduta(cb)
+    vi.stubGlobal('fetch', vi.fn(async () => r401()))
+    await expect(coda()).rejects.toMatchObject({ stato: 401 })
+    await expect(ferma()).rejects.toMatchObject({ stato: 401 })
+    expect(cb).toHaveBeenCalledTimes(2)
+  })
+
+  test('inviaMessaggio con 401 invoca il callback', async () => {
+    const cb = vi.fn()
+    suSessioneScaduta(cb)
+    vi.stubGlobal('fetch', vi.fn(async () => r401()))
+    await expect((async () => { for await (const _ of inviaMessaggio('x')) void _ })()).rejects.toMatchObject({ stato: 401 })
+    expect(cb).toHaveBeenCalledTimes(1)
+  })
+
+  test('/api/accesso e /api/io gestiscono il 401 da sé, senza callback', async () => {
+    const cb = vi.fn()
+    suSessioneScaduta(cb)
+    vi.stubGlobal('fetch', vi.fn(async () => r401()))
+    expect(await io()).toBeNull()
+    await expect(accedi('anna', 'x')).rejects.toMatchObject({ stato: 401 })
+    expect(cb).not.toHaveBeenCalled()
   })
 })

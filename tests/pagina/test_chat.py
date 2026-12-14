@@ -12,10 +12,10 @@ from pydantic_ai.exceptions import ModelAPIError
 
 from lucy.pagina.chat import Conversazioni
 from lucy.pagina.coda import Coda
-from lucy.pagina.impostazioni import Impostazioni
+from lucy.pagina.impostazioni import Impostazioni, Operatore
 from lucy.prova.pdf_sintetici import pagina
 from lucy.strumenti import Strumenti
-from .test_server import BASE, app, client, entra  # noqa: F401 (fixture)
+from .test_server import BASE, app, client, crea_utenti, entra  # noqa: F401 (fixture)
 
 pytestmark = pytest.mark.anyio
 
@@ -27,17 +27,17 @@ def anyio_backend():
 
 @pytest.fixture
 def imp(tmp_path, ricette) -> Impostazioni:
-    return Impostazioni(dati=tmp_path / "dati", ricette=ricette)
+    return Impostazioni(dati=tmp_path / "dati", ricette=ricette, utenti=crea_utenti(tmp_path / "utenti.json"))
 
 
 @pytest.fixture
-def op1(imp):
-    return imp.operatori[0]
+def op1():
+    return Operatore("op1", "Operatore 1", "O1")
 
 
 @pytest.fixture
-def op2(imp):
-    return imp.operatori[1]
+def op2():
+    return Operatore("op2", "Operatore 2", "O2")
 
 
 @pytest.fixture
@@ -290,7 +290,7 @@ def test_modello_finto(tmp_path, ricette, monkeypatch):
 
     monkeypatch.setenv("LUCY_MODELLO_FINTO", "1")
     monkeypatch.setenv("LUCY_MODELLO_URL", "http://127.0.0.1:1/v1")
-    a = crea_app(Impostazioni(dati=tmp_path / "d", ricette=ricette))
+    a = crea_app(Impostazioni(dati=tmp_path / "d", ricette=ricette, utenti=crea_utenti(tmp_path / "utenti.json")))
     with TestClient(a, base_url=BASE) as c:
         entra(c, "op1")
         dati = [json.loads(e["data"]) for e in leggi_chat(c, "dimmi")]
@@ -344,11 +344,12 @@ class _Http:
             self.arrivato.set()
 
     async def avvia(self):
+        token = self.app.state.sessioni.crea("op1")
         scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST",
                  "scheme": "http", "path": "/api/chat", "raw_path": b"/api/chat", "query_string": b"",
                  "root_path": "", "client": ("127.0.0.1", 1), "server": ("127.0.0.1", 8100),
                  "headers": [(b"host", b"127.0.0.1:8100"), (b"content-type", b"application/json"),
-                             (b"content-length", str(len(self.corpo)).encode()), (b"cookie", b"operatore=op1")]}
+                             (b"content-length", str(len(self.corpo)).encode()), (b"cookie", f"sessione={token}".encode())]}
         self.compito = asyncio.create_task(self.app(scope, self._receive, self._send))
 
     async def attendi_testo(self):
@@ -493,7 +494,7 @@ def test_ferma_da_altra_scheda(app, client, strumento_lento):
     _aspetta(lambda: app.state.conversazioni.occupato("op1"))
     time.sleep(0.5)
     with TestClient(app, base_url=BASE) as altra:  # seconda scheda, stesso cookie
-        altra.cookies.set("operatore", "op1")
+        altra.cookies.set("sessione", client.cookies.get("sessione"))
         assert altra.post("/api/chat/ferma").status_code == 200
     t.join(10)
     assert not t.is_alive() and risultato["dati"][-1] == {"tipo": "fine"}

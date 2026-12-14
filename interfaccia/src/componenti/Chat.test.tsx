@@ -195,6 +195,35 @@ describe('Chat: apertura, riga di stato e Ferma', () => {
     expect(paragrafi).toEqual(['Guardo subito.', 'Il file è a posto.'])
   })
 
+  test('il testo si accoda all’apertura anche se in mezzo arrivano immagini o ⚠', async () => {
+    const p = await invia()
+    await p.spingi({ tipo: 'apertura', testo: 'Guardo subito.' })
+    await p.spingi({ tipo: 'immagine', url: '/a.png', didascalia: 'pagina 1' })
+    await p.spingi({ tipo: 'da_verificare', motivi: ['il 4 non risulta'] })
+    await p.spingi({ tipo: 'testo', delta: 'Ecco la ' })
+    await p.spingi({ tipo: 'testo', delta: 'pagina.' })
+    await p.spingi({ tipo: 'fine' })
+    const lucy = document.querySelectorAll('.messaggio-lucy')
+    expect(lucy).toHaveLength(1)
+    expect([...lucy[0].querySelectorAll('p')].map((x) => x.textContent)).toEqual(['Guardo subito.', 'Ecco la pagina.'])
+  })
+
+  test('il testo di un turno nuovo non finisce nel messaggio del turno prima', async () => {
+    const p = await invia()
+    await p.spingi({ tipo: 'apertura', testo: 'Guardo.' })
+    await p.spingi({ tipo: 'testo', delta: 'Primo.' })
+    await p.spingi({ tipo: 'fine' })
+    await p.spingi(null)
+    // Secondo turno nello stesso componente: p.gen crea un generatore nuovo sulla stessa coda.
+    fireEvent.change(screen.getByRole('textbox', { name: /Messaggio/ }), { target: { value: 'ancora' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Invia' })) })
+    await p.spingi({ tipo: 'testo', delta: 'Secondo.' })
+    await p.spingi({ tipo: 'fine' })
+    await p.spingi(null)
+    const lucy = [...document.querySelectorAll('.messaggio-lucy')].map((x) => x.textContent)
+    expect(lucy).toEqual(['Guardo.Primo.', 'Secondo.'])
+  })
+
   test('la riga di stato dice «Ci penso…» all’inizio e mostra la frase dell’ultimo strumento', async () => {
     const p = await invia()
     const r = riga()!
@@ -247,6 +276,23 @@ describe('Chat: apertura, riga di stato e Ferma', () => {
     await invia({ ferma: async () => { throw new Error('nessuna risposta in corso') } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Ferma' })) })
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('Ferma resta disattivato mentre la richiesta è in corso e torna attivo se fallisce', async () => {
+    let rifiuta: (e: Error) => void = () => {}
+    await invia({ ferma: () => new Promise<void>((_, no) => { rifiuta = no }) })
+    const pulsante = screen.getByRole('button', { name: 'Ferma' })
+    await act(async () => { fireEvent.click(pulsante) })
+    expect(pulsante).toBeDisabled()
+    await act(async () => { rifiuta(new Error('rete giù')) })
+    expect(screen.getByRole('button', { name: 'Ferma' })).toBeEnabled()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('Ferma riuscito: il pulsante resta disattivato', async () => {
+    await invia({ ferma: async () => {} })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Ferma' })) })
+    expect(screen.getByRole('button', { name: 'Ferma' })).toBeDisabled()
   })
 
   test('risposta immediata: nessuna riga di stato rimasta, né subito né dopo', async () => {

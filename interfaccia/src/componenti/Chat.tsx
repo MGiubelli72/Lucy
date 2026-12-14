@@ -56,7 +56,7 @@ const FRASE_CONFERMA = 'Ci sto ancora lavorando…'
  * `evento` cambia a ogni evento ricevuto: riparte il conto per la conferma periodica.
  */
 function RigaStato({ frase, inizio, evento, confermaSecondi, onFerma }: {
-  frase: string; inizio: number; evento: number; confermaSecondi: number; onFerma: () => void
+  frase: string; inizio: number; evento: number; confermaSecondi: number; onFerma: () => Promise<void>
 }) {
   const [secondi, setSecondi] = useState(0)
   const [conferma, setConferma] = useState(false)
@@ -75,7 +75,11 @@ function RigaStato({ frase, inizio, evento, confermaSecondi, onFerma }: {
       <span>{conferma ? FRASE_CONFERMA : frase}</span>
       <span className="stato-secondi" aria-hidden="true">{secondi} s</span>
       <button type="button" className="pulsante-ferma" disabled={fermando}
-        onClick={() => { setFermando(true); onFerma() }}>Ferma</button>
+        onClick={() => {
+          setFermando(true)
+          // Se la richiesta fallisce (rete, server) il pulsante torna attivo e si può riprovare.
+          onFerma().catch(() => setFermando(false))
+        }}>Ferma</button>
     </div>
   )
 }
@@ -104,14 +108,18 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, ferma, confermaS
     if (ev.tipo === 'fine' || ev.tipo === 'errore') setStato(null)
     else setStato((s) => s && { ...s, frase: ev.tipo === 'strumento' ? ev.frase : s.frase, evento: s.evento + 1 })
     setMessaggi((m) => {
-      const ultimo = m[m.length - 1]
       switch (ev.tipo) {
         case 'apertura':
           return [...m, { tipo: 'lucy', testo: ev.testo, soloApertura: true }]
         case 'testo': {
-          if (ultimo?.tipo === 'lucy') {
-            const sep = ultimo.soloApertura ? '\n\n' : ''
-            return [...m.slice(0, -1), { tipo: 'lucy', testo: ultimo.testo + sep + ev.delta }]
+          // Il testo va nel messaggio di Lucy di questo turno, anche se dopo l'apertura sono arrivati
+          // immagini o avvisi; il turno comincia con l'ultimo messaggio dell'operatore.
+          let i = m.length - 1
+          while (i >= 0 && m[i].tipo !== 'lucy' && m[i].tipo !== 'operatore') i--
+          const suo = m[i]
+          if (suo?.tipo === 'lucy') {
+            const sep = suo.soloApertura ? '\n\n' : ''
+            return [...m.slice(0, i), { tipo: 'lucy', testo: suo.testo + sep + ev.delta }, ...m.slice(i + 1)]
           }
           return [...m, { tipo: 'lucy', testo: ev.delta }]
         }
@@ -125,11 +133,6 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, ferma, confermaS
           return m
       }
     })
-  }
-
-  const fermaRisposta = () => {
-    // Il 404 (turno già finito) è già ignorato in api.ts; qualunque altro errore non deve rompere la chat.
-    ferma().catch(() => {})
   }
 
   const manda = async () => {
@@ -201,7 +204,7 @@ export function Chat({ nomeAssistente, consegna, avviso, invia, ferma, confermaS
         })}
         {stato && (
           <RigaStato frase={stato.frase} inizio={stato.inizio} evento={stato.evento}
-            confermaSecondi={confermaSecondi} onFerma={fermaRisposta} />
+            confermaSecondi={confermaSecondi} onFerma={ferma} />
         )}
         {inCaricamento > 0 && (
           <div className="riga-caricamento" role="status">

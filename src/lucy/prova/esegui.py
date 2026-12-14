@@ -129,10 +129,12 @@ def _markdown(esiti: list[Esito], r: dict, modello: str, quando: str, ragionamen
         f"| Risultati inventati = 0 | {r['risultati_inventati']} | {s['risultati_inventati']} |",
         f"| Strumenti corretti ≥ {SOGLIA_STRUMENTI:.0%} | {r['strumenti_corretti']:.0%} "
         f"({r['turni_strumenti_corretti']}/{r['turni']}) | {s['strumenti_corretti']} |",
-        f"| Prima frase visibile (mediana) < {SOGLIA_PRIMA_FRASE_S:g} s | "
+        f"| Prima frase visibile nell'harness (mediana) < {SOGLIA_PRIMA_FRASE_S:g} s | "
         f"{_s(r['mediana_apertura_s'])} ({r['turni_apertura_misurati']} turni) | {s['prima_frase_visibile']} |",
         f"| Immagini non richieste = 0 | {r['immagini_non_richieste']} | {s['immagini_non_richieste']} |",
         "",
+        "La prima frase visibile è misurata dentro l'harness (quando il generatore della risposta la "
+        "consegna), non fino al browser dell'operatore: rete e pagina non sono comprese.", "",
         "## Tempi informativi (non sono soglie)", "",
         f"- Prima parola (informativa): mediana {mediana} sui turni semplici "
         f"({r['turni_semplici_misurati']} turni; riferimento ≤ {SOGLIA_PRIMA_PAROLA_S:g} s)", "",

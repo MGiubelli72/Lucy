@@ -549,7 +549,7 @@ def test_report_mediana_apertura(tmp_path):
     assert r["mediana_apertura_s"] == 0.4 and r["turni_apertura_misurati"] == 3
     assert r["soglie"]["prima_frase_visibile"] == "SUPERATA" and r["superata"]
     md = scrivi_report(esiti, "m", tmp_path).read_text()
-    assert "Prima frase visibile (mediana)" in md and "< 1 s" in md and "prima frase: 0.2 s" in md
+    assert "Prima frase visibile nell'harness (mediana)" in md and "non fino al browser" in md and "< 1 s" in md and "prima frase: 0.2 s" in md
     assert "Prima parola (informativa)" in md
     lenta = riepilogo([_esito(0, secondi_apertura=1.5)])
     assert lenta["soglie"]["prima_frase_visibile"] == "NON SUPERATA" and not lenta["superata"]

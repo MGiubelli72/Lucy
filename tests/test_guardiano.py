@@ -7,7 +7,8 @@ from pydantic_ai.exceptions import ModelAPIError
 from pydantic_ai.messages import ToolReturnPart, UserPromptPart
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
-from lucy.agente import (Chiamata, DaVerificare, ErroreModello, Fine, Immagine, Lucy, Rifatto, Risultato, Testo)
+from lucy.agente import (Apertura, Chiamata, DaVerificare, ErroreModello, Fine, Immagine, Lucy, Rifatto, Risultato,
+                         Testo)
 from conftest import H, W
 
 pytestmark = pytest.mark.anyio
@@ -30,7 +31,10 @@ def _rifacimento(messages) -> bool:
 
 
 async def _tutti(lucy, messaggio, storia=None):
-    return [e async for e in lucy.rispondi(messaggio, storia)]
+    """Gli eventi dopo l'Apertura, che è sempre il primo (i suoi test sono in test_tempi)."""
+    ev = [e async for e in lucy.rispondi(messaggio, storia)]
+    assert isinstance(ev[0], Apertura)
+    return ev[1:]
 
 
 def _testi(ev):
@@ -72,7 +76,7 @@ async def test_risposta_buona_un_solo_testo(strumenti):
         yield "Marco, "
         yield "dimmi pure."
 
-    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), "Marco"), "ciao")
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), "Marco"), "dimmi")
     assert not any(isinstance(e, (Rifatto, DaVerificare)) for e in ev)
     assert _testi(ev) == [Testo("Ciao Marco, dimmi pure.")]
     assert isinstance(ev[-1], Fine) and isinstance(ev[-2], Testo)
@@ -105,6 +109,7 @@ async def test_rifacimento_fallito_da_verificare(strumenti, fascicolo_nero_ricco
     # anche nel secondo giro il 4 resta non verificato: i motivi del primo giro non sono fatti
     # (per il turno successivo vedi test_messaggio_del_guardiano_non_e_un_fatto_nel_turno_dopo)
     assert len(ev[3].motivi) == 2 and "4" in ev[3].motivi[0] and "5" in ev[3].motivi[1]
+    assert ev[3].interrotto is None
     assert ev[4] == Testo("Ci sono 4 o 5 file.")
 
 
@@ -155,7 +160,7 @@ async def test_errore_nel_rifacimento(strumenti, fascicolo_nero_ricco):
     assert not any(isinstance(e, ErroreModello) for e in ev)
     tipi = [type(e) for e in ev]
     assert tipi == [Chiamata, Risultato, Rifatto, DaVerificare, Testo, Fine]
-    assert ev[3].motivi == ev[2].motivi
+    assert ev[3].motivi == ev[2].motivi and ev[3].interrotto is None
     assert ev[4] == Testo("Ci sono 4 file.")
 
 
@@ -164,7 +169,7 @@ async def test_guardiano_spento(strumenti):
         yield "Ci sono "
         yield "4 file."
 
-    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), guardiano=False), "ciao")
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), guardiano=False), "dimmi")
     assert not any(isinstance(e, (Rifatto, DaVerificare)) for e in ev)
     assert _testi(ev) == [Testo("Ci sono "), Testo("4 file.")]
     assert isinstance(ev[-1], Fine) and ev[-1].secondi_prima_parola is not None
@@ -263,7 +268,7 @@ async def test_seconda_risposta_vuota_resta_la_prima_da_verificare(strumenti, fa
     ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream)), "quanti file ci sono?")
     tipi = [type(e) for e in ev]
     assert tipi == [Chiamata, Risultato, Rifatto, DaVerificare, Testo, Fine]
-    assert ev[3].motivi == ev[2].motivi
+    assert ev[3].motivi == ev[2].motivi and ev[3].interrotto is None
     assert ev[4] == Testo("Ci sono 4 file.")
 
 

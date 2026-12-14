@@ -7,7 +7,7 @@ let uscito = false
 
 vi.mock('./api', async (orig) => ({
   ...(await orig<typeof import('./api')>()),
-  configurazione: async () => ({ nome_soluzione: 'Graphic AI', nome_assistente: 'Lucy', operatori, limite_mb: 500, limite_totale_mb: 2000 }),
+  configurazione: async () => ({ nome_soluzione: 'Graphic AI', nome_assistente: 'Lucy', operatori, limite_mb: 500, limite_totale_mb: 2000, conferma_secondi: 30 }),
   io: async () => (uscito ? null : corrente),
   esci: async () => { uscito = true },
   scegliOperatore: async (id: string) => ((uscito = false), (corrente = operatori.find((o) => o.id === id)!)),

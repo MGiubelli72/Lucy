@@ -6,8 +6,8 @@ import pytest
 from pydantic_ai.messages import ToolReturnPart, UserPromptPart
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
-from lucy.agente import (PERSONA, PERSONA_VERSIONE, Chiamata, ConfigModello, ErroreModello, Fine, Immagine, Lucy,
-                         Risultato, Testo, modello_openai)
+from lucy.agente import (PERSONA, PERSONA_VERSIONE, Apertura, Chiamata, ConfigModello, ErroreModello, Fine, Immagine,
+                         Lucy, Risultato, Testo, modello_openai)
 from lucy.strumenti import Strumenti
 
 pytestmark = pytest.mark.anyio
@@ -38,7 +38,10 @@ def modello_che_chiama(nome: str, argomenti: dict, risposta: str = "Fatto."):
 
 
 async def _tutti(lucy, messaggio, storia=None):
-    return [e async for e in lucy.rispondi(messaggio, storia)]
+    """Gli eventi dopo l'Apertura, che è sempre il primo (i suoi test sono in test_tempi)."""
+    ev = [e async for e in lucy.rispondi(messaggio, storia)]
+    assert isinstance(ev[0], Apertura)
+    return ev[1:]
 
 
 async def test_testo_in_flusso(strumenti):
@@ -46,7 +49,7 @@ async def test_testo_in_flusso(strumenti):
         yield "Ciao "
         yield "Marco"
 
-    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), "Marco"), "ciao")
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), "Marco"), "dimmi")
     # il guardiano trattiene i pezzi e manda il testo approvato in un solo Testo (a pezzi: test_guardiano_spento)
     assert [e for e in ev if isinstance(e, Testo)] == [Testo("Ciao Marco")]
     assert isinstance(ev[-1], Fine) and ev[-1].storia
@@ -96,7 +99,7 @@ async def test_storia_continua(strumenti):
 
 async def test_modello_non_raggiungibile(strumenti):
     url = "http://127.0.0.1:9/v1"
-    ev = await _tutti(Lucy(strumenti, modello_openai(ConfigModello(url=url, nome="x"))), "ciao")
+    ev = await _tutti(Lucy(strumenti, modello_openai(ConfigModello(url=url, nome="x"))), "dimmi")
     assert len(ev) == 1 and isinstance(ev[0], ErroreModello) and url in ev[0].messaggio
 
 
@@ -185,6 +188,6 @@ async def test_fine_ha_secondi_totali(strumenti):
     async def stream(messages, info):
         yield "ciao"
 
-    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), "Marco"), "ciao")
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), "Marco"), "dimmi")
     fine = ev[-1]
     assert fine.secondi_totali is not None and fine.secondi_totali >= fine.secondi_prima_parola

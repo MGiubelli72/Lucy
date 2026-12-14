@@ -8,22 +8,22 @@ async function* da(eventi: EventoChat[]) {
 }
 
 function montaggio(invia: (t: string) => AsyncGenerator<EventoChat>) {
-  return render(<Chat nomeAssistente="Lucy" consegna={null} avviso={null} invia={invia} onFile={() => {}} />)
+  return render(<Chat nomeAssistente="Lucy" consegna={null} avviso={null} invia={invia} onFile={() => {}} confermaSecondi={30} ferma={async () => {}} />)
 }
 
 describe('Chat', () => {
   test('titolo con il nome dell’assistente e consegna attiva', () => {
     render(<Chat nomeAssistente="Lucy" consegna={{ id: 'k', nome: 'Rossi', operatore: 'o', creata: '' }} avviso={null}
-      invia={() => da([])} onFile={() => {}} />)
+      invia={() => da([])} onFile={() => {}} confermaSecondi={30} ferma={async () => {}} />)
     expect(screen.getByRole('heading', { name: 'Chat con Lucy' })).toBeInTheDocument()
     expect(screen.getByText(/Rossi/)).toBeInTheDocument()
   })
 
-  test('il testo arriva a pezzi nello stesso messaggio; strumento in grigio; errore mostrato', async () => {
+  test('il testo arriva a pezzi nello stesso messaggio; niente righe ⚙; errore mostrato', async () => {
     const invia = () => da([
       { tipo: 'testo', delta: 'Ho **con' },
       { tipo: 'testo', delta: 'trollato** il file' },
-      { tipo: 'strumento', nome: 'analizza' },
+      { tipo: 'strumento', nome: 'analizza', frase: 'Analizzo il file…' },
       { tipo: 'errore', messaggio: 'modello non raggiungibile' },
       { tipo: 'fine' },
     ])
@@ -36,7 +36,7 @@ describe('Chat', () => {
     expect(lucy).toHaveLength(1)
     expect(lucy[0].textContent).toBe('Ho controllato il file')
     expect(lucy[0].querySelector('strong')?.textContent).toBe('controllato')
-    expect(container.querySelector('.riga-strumento')?.textContent).toBe('⚙ analizza')
+    expect(container.querySelector('.riga-strumento')).toBeNull()
   })
 
   test('elenchi in markdown senza HTML grezzo', async () => {
@@ -93,7 +93,7 @@ describe('Chat', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    rerender(<Chat nomeAssistente="Lucy" consegna={null} invia={() => da([])} onFile={() => {}}
+    rerender(<Chat nomeAssistente="Lucy" consegna={null} invia={() => da([])} onFile={() => {}} confermaSecondi={30} ferma={async () => {}}
       avviso={{ id: 1, righe: ['x.txt: non è un PDF'] }} />)
     expect(screen.getByText('x.txt: non è un PDF')).toBeInTheDocument()
   })
@@ -118,9 +118,9 @@ describe('Chat: interruzioni e caricamento', () => {
 
   test('riga «Caricamento di N file…» finché il caricamento è in corso', () => {
     const { rerender } = render(<Chat nomeAssistente="Lucy" consegna={null} avviso={null} invia={() => da([])}
-      onFile={() => {}} inCaricamento={3} />)
+      onFile={() => {}} inCaricamento={3} confermaSecondi={30} ferma={async () => {}} />)
     expect(screen.getByRole('status')).toHaveTextContent('Caricamento di 3 file…')
-    rerender(<Chat nomeAssistente="Lucy" consegna={null} avviso={null} invia={() => da([])} onFile={() => {}} inCaricamento={0} />)
+    rerender(<Chat nomeAssistente="Lucy" consegna={null} avviso={null} invia={() => da([])} onFile={() => {}} inCaricamento={0} confermaSecondi={30} ferma={async () => {}} />)
     expect(screen.queryByText(/Caricamento di/)).toBeNull()
   })
 })
@@ -150,7 +150,7 @@ describe('Markdown', () => {
 
 })
 
-describe('Chat: indicatore «sta pensando»', () => {
+describe('Chat: apertura, riga di stato e Ferma', () => {
   // Generatore pilotato a mano: gli eventi escono solo quando il test li spinge.
   function pilotato() {
     const coda: (EventoChat | Error | null)[] = []
@@ -170,11 +170,12 @@ describe('Chat: indicatore «sta pensando»', () => {
     }
     return { gen, spingi }
   }
-  const pensa = () => document.querySelector('.riga-pensando')
+  const riga = () => document.querySelector('.riga-stato')
   const avanza = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
-  async function invia(nome = 'Lucy') {
+  async function invia(opzioni: { nome?: string; conferma?: number; ferma?: () => Promise<void> } = {}) {
     const p = pilotato()
-    render(<Chat nomeAssistente={nome} consegna={null} avviso={null} invia={p.gen} onFile={() => {}} />)
+    render(<Chat nomeAssistente={opzioni.nome ?? 'Lucy'} consegna={null} avviso={null} invia={p.gen} onFile={() => {}}
+      confermaSecondi={opzioni.conferma ?? 30} ferma={opzioni.ferma ?? (async () => {})} />)
     fireEvent.change(screen.getByRole('textbox', { name: /Messaggio/ }), { target: { value: 'ciao' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Invia' })) })
     return p
@@ -182,53 +183,144 @@ describe('Chat: indicatore «sta pensando»', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })
 
-  test('compare con 0 s dopo l’invio e sale a 3 s dopo 3 secondi; accessibile senza annunciare i secondi', async () => {
-    await invia()
-    const r = pensa()!
-    expect(r.textContent).toContain('Lucy sta pensando…')
-    expect(r.textContent).toContain('0 s')
-    expect(r.getAttribute('role')).toBe('status')
-    expect(r.getAttribute('aria-live')).toBe('polite')
-    expect(r.querySelector('[aria-hidden="true"]')?.textContent).toBe('0 s')
-    await avanza(3000)
-    expect(pensa()!.textContent).toContain('3 s')
-  })
-
-  test('usa il nome dell’assistente dalla configurazione', async () => {
-    await invia('Ada')
-    expect(pensa()!.textContent).toContain('Ada sta pensando…')
-    expect(pensa()!.textContent).not.toContain('Lucy')
-  })
-
-  test('sparisce al primo testo; dopo uno strumento ricompare da 0', async () => {
+  test('apertura e testo nello stesso messaggio, separati da una riga vuota', async () => {
     const p = await invia()
-    await avanza(2000)
-    await p.spingi({ tipo: 'testo', delta: 'Vedo' })
-    expect(pensa()).toBeNull()
-    await p.spingi({ tipo: 'strumento', nome: 'analizza' })
-    expect(pensa()!.textContent).toContain('0 s')
-    await avanza(2000)
-    expect(pensa()!.textContent).toContain('2 s')
-    await p.spingi({ tipo: 'strumento', nome: 'esito' })
-    expect(pensa()!.textContent).toContain('0 s')
-    await p.spingi({ tipo: 'testo', delta: 'ok' })
-    expect(pensa()).toBeNull()
+    await p.spingi({ tipo: 'apertura', testo: 'Guardo subito.' })
+    await p.spingi({ tipo: 'testo', delta: 'Il file è ' })
+    await p.spingi({ tipo: 'testo', delta: 'a posto.' })
+    await p.spingi({ tipo: 'fine' })
+    const lucy = document.querySelectorAll('.messaggio-lucy')
+    expect(lucy).toHaveLength(1)
+    const paragrafi = [...lucy[0].querySelectorAll('p')].map((x) => x.textContent)
+    expect(paragrafi).toEqual(['Guardo subito.', 'Il file è a posto.'])
+  })
+
+  test('il testo si accoda all’apertura anche se in mezzo arrivano immagini o ⚠', async () => {
+    const p = await invia()
+    await p.spingi({ tipo: 'apertura', testo: 'Guardo subito.' })
+    await p.spingi({ tipo: 'immagine', url: '/a.png', didascalia: 'pagina 1' })
+    await p.spingi({ tipo: 'da_verificare', motivi: ['il 4 non risulta'] })
+    await p.spingi({ tipo: 'testo', delta: 'Ecco la ' })
+    await p.spingi({ tipo: 'testo', delta: 'pagina.' })
+    await p.spingi({ tipo: 'fine' })
+    const lucy = document.querySelectorAll('.messaggio-lucy')
+    expect(lucy).toHaveLength(1)
+    expect([...lucy[0].querySelectorAll('p')].map((x) => x.textContent)).toEqual(['Guardo subito.', 'Ecco la pagina.'])
+  })
+
+  test('il testo di un turno nuovo non finisce nel messaggio del turno prima', async () => {
+    const p = await invia()
+    await p.spingi({ tipo: 'apertura', testo: 'Guardo.' })
+    await p.spingi({ tipo: 'testo', delta: 'Primo.' })
+    await p.spingi({ tipo: 'fine' })
+    await p.spingi(null)
+    // Secondo turno nello stesso componente: p.gen crea un generatore nuovo sulla stessa coda.
+    fireEvent.change(screen.getByRole('textbox', { name: /Messaggio/ }), { target: { value: 'ancora' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Invia' })) })
+    await p.spingi({ tipo: 'testo', delta: 'Secondo.' })
+    await p.spingi({ tipo: 'fine' })
+    await p.spingi(null)
+    const lucy = [...document.querySelectorAll('.messaggio-lucy')].map((x) => x.textContent)
+    expect(lucy).toEqual(['Guardo.Primo.', 'Secondo.'])
+  })
+
+  test('la riga di stato dice «Ci penso…» all’inizio e mostra la frase dell’ultimo strumento', async () => {
+    const p = await invia()
+    const r = riga()!
+    expect(r.getAttribute('role')).toBe('status')
+    expect(r.textContent).toContain('Ci penso…')
+    expect(r.textContent).toContain('0 s')
+    await p.spingi({ tipo: 'apertura', testo: 'Guardo.' })
+    expect(riga()!.textContent).toContain('Ci penso…')
+    await p.spingi({ tipo: 'strumento', nome: 'analizza', frase: 'Analizzo il file…' })
+    expect(riga()!.textContent).toContain('Analizzo il file…')
+    expect(riga()!.textContent).not.toContain('Ci penso')
+    expect(document.querySelectorAll('.riga-stato')).toHaveLength(1)
+    expect(document.querySelector('.riga-strumento')).toBeNull()
+    await avanza(3000)
+    expect(riga()!.textContent).toContain('3 s')
+  })
+
+  test('dopo confermaSecondi senza eventi: «Ci sto ancora lavorando…»; un evento la fa tornare alla frase', async () => {
+    const p = await invia({ conferma: 5 })
+    await p.spingi({ tipo: 'strumento', nome: 'analizza', frase: 'Analizzo il file…' })
+    await avanza(4000)
+    expect(riga()!.textContent).toContain('Analizzo il file…')
+    await avanza(1000)
+    expect(riga()!.textContent).toContain('Ci sto ancora lavorando…')
+    expect(riga()!.textContent).not.toContain('Analizzo il file…')
+    await p.spingi({ tipo: 'strumento', nome: 'esito', frase: 'Leggo l’esito…' })
+    expect(riga()!.textContent).toContain('Leggo l’esito…')
+    await avanza(4000)
+    expect(riga()!.textContent).toContain('Leggo l’esito…')
+  })
+
+  test('Ferma chiama ferma(), è un pulsante da tastiera, e alla fine la riga sparisce', async () => {
+    const ferma = vi.fn(async () => {})
+    const p = await invia({ ferma })
+    const pulsante = screen.getByRole('button', { name: 'Ferma' })
+    expect(pulsante.tagName).toBe('BUTTON')
+    expect(riga()!.contains(pulsante)).toBe(true)
+    await act(async () => { fireEvent.click(pulsante) })
+    expect(ferma).toHaveBeenCalledTimes(1)
+    await p.spingi({ tipo: 'fermato' })
+    await p.spingi({ tipo: 'testo', delta: 'Mi fermo qui.' })
+    await p.spingi({ tipo: 'fine' })
+    await p.spingi(null)
+    expect(riga()).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ferma' })).toBeNull()
+    expect(screen.getByText('Mi fermo qui.')).toBeInTheDocument()
+  })
+
+  test('Ferma: se ferma() fallisce (404) nessun errore visibile', async () => {
+    await invia({ ferma: async () => { throw new Error('nessuna risposta in corso') } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Ferma' })) })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('Ferma resta disattivato mentre la richiesta è in corso e torna attivo se fallisce', async () => {
+    let rifiuta: (e: Error) => void = () => {}
+    await invia({ ferma: () => new Promise<void>((_, no) => { rifiuta = no }) })
+    const pulsante = screen.getByRole('button', { name: 'Ferma' })
+    await act(async () => { fireEvent.click(pulsante) })
+    expect(pulsante).toBeDisabled()
+    await act(async () => { rifiuta(new Error('rete giù')) })
+    expect(screen.getByRole('button', { name: 'Ferma' })).toBeEnabled()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('Ferma riuscito: il pulsante resta disattivato', async () => {
+    await invia({ ferma: async () => {} })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Ferma' })) })
+    expect(screen.getByRole('button', { name: 'Ferma' })).toBeDisabled()
+  })
+
+  test('risposta immediata: nessuna riga di stato rimasta, né subito né dopo', async () => {
+    const p = await invia()
+    await p.spingi({ tipo: 'apertura', testo: 'Ok.' })
+    await p.spingi({ tipo: 'testo', delta: 'Fatto.' })
+    await p.spingi({ tipo: 'fine' })
+    await p.spingi(null)
+    expect(riga()).toBeNull()
+    await avanza(60000)
+    expect(riga()).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ferma' })).toBeNull()
   })
 
   test('sparisce a fine, a errore e se il flusso si interrompe', async () => {
     let p = await invia()
     await p.spingi({ tipo: 'fine' })
     await p.spingi(null)
-    expect(pensa()).toBeNull()
-    document.body.innerHTML = ''
+    expect(riga()).toBeNull()
+    cleanup()
     p = await invia()
     await p.spingi({ tipo: 'errore', messaggio: 'no' })
-    expect(pensa()).toBeNull()
+    expect(riga()).toBeNull()
     await p.spingi(null)
-    document.body.innerHTML = ''
+    cleanup()
     p = await invia()
     await p.spingi(null)
-    expect(pensa()).toBeNull()
+    expect(riga()).toBeNull()
   })
 
   test('allo smontaggio non restano timer', async () => {

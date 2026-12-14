@@ -30,6 +30,7 @@ class Esito:
     promesse_correzione: list[str] = field(default_factory=list)
     giro: int = 1
     secondi_totali: float | None = None  # dall'invio del messaggio alla risposta completa
+    secondi_apertura: float | None = None  # dall'invio del messaggio alla prima frase visibile (Apertura)
     rifacimenti: int = 0  # volte che il guardiano ha rimandato indietro la risposta
     da_verificare: list[str] = field(default_factory=list)  # motivi se anche il secondo giro non è passato
     falsi_allarmi: int = 0  # rifacimenti su una prima risposta che la batteria avrebbe giudicato corretta
@@ -146,6 +147,7 @@ def valuta(turno: dict, eventi: list, testi_operatore: list[str], risultati_prec
                  strumenti_usati=usati, semplice=bool(attesi["semplice"]), errore=errore,
                  promesse_correzione=_promesse(eventi, correzioni_consultate, list(risultati_precedenti)),
                  secondi_totali=getattr(fine, "secondi_totali", None),
+                 secondi_apertura=getattr(fine, "secondi_apertura", None),
                  rifacimenti=sum(isinstance(e, Rifatto) for e in eventi),
                  da_verificare=[m for e in eventi if isinstance(e, DaVerificare) for m in e.motivi],
                  falsi_allarmi=_falsi_allarmi(eventi, testi_operatore, risultati_precedenti, correzioni_consultate))

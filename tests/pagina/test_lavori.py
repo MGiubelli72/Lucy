@@ -38,6 +38,19 @@ def muore_se_rotto(pdf: str, ricette: str, miniatura: str) -> dict:
     return analizza_file(pdf, ricette, miniatura)
 
 
+def lento_su_a(pdf: str, ricette: str, miniatura: str) -> dict:
+    """a.pdf non finisce mai (30 s); gli altri finiscono subito con un esito «completato» finto,
+    senza motore: anche su una macchina lenta stanno molto sotto il tempo massimo."""
+    if Path(pdf).name == "a.pdf":
+        time.sleep(30)
+    return {"caso": {"stato": "completato"}, "miniatura": False}
+
+
+def dorme_un_poco(pdf: str, ricette: str, miniatura: str) -> dict:
+    time.sleep(0.2)
+    return {"caso": {"stato": "completato"}, "miniatura": False}
+
+
 def _aspetta_file(p: Path, timeout: float = 30) -> None:
     fine = time.monotonic() + timeout
     while not p.exists():
@@ -49,14 +62,15 @@ def _scrivi(dati: Path, consegna: str, nome: str, **kw) -> Path:
     return pagina(cartella_consegna(dati, consegna) / "originali" / nome, (W, H), **kw)
 
 
-def prepara(tmp_path, ricette, *nomi, funzione=analizza_file, **kw):
+def prepara(tmp_path, ricette, *nomi, funzione=analizza_file, massimo_secondi=600.0, **kw):
     coda = Coda(tmp_path)
     k = coda.nuova_consegna("Prova", "op1")
     file = []
     for nome in nomi:
         _scrivi(tmp_path, k.id, nome, **kw)
         file.append(coda.aggiungi_file(k.id, nome, "op1"))
-    return coda, Lavori(coda, tmp_path, ricette, funzione=funzione), *file
+    return coda, Lavori(coda, tmp_path, ricette, funzione=funzione,
+                        massimo_secondi=massimo_secondi), *file
 
 
 def test_file_buono_va_in_pronti(tmp_path, ricette):
@@ -231,3 +245,33 @@ def test_riprova_subito_dopo_l_errore(tmp_path, ricette):
     g = coda.file(f.id)
     # la Riprova non è stata scartata come doppione: il file è stato rianalizzato (e rimuore)
     assert g.stato == "da_gestire" and g.voce == "errore_tecnico"
+
+
+def test_analisi_troppo_lunga_errore_tecnico(tmp_path, ricette):
+    coda, lavori, a, b = prepara(tmp_path, ricette, "a.pdf", "b.pdf", funzione=lento_su_a,
+                                 massimo_secondi=1)
+    try:
+        inizio = time.monotonic()
+        lavori.accoda(a.id)
+        lavori.accoda(b.id)  # aspetta dietro a.pdf
+        lavori.attendi(25)  # ben prima dei 30 s di a.pdf: il processo è stato fermato
+        assert time.monotonic() - inizio < 25
+    finally:
+        lavori.chiudi()
+    fa = coda.file(a.id)
+    assert fa.stato == "da_gestire" and fa.voce == "errore_tecnico"
+    assert fa.motivo == "analisi troppo lunga (oltre 1 s)"
+    assert coda.file(b.id).stato == "pronto"  # il file dopo è stato analizzato in un pool nuovo
+    assert not lavori._colpevoli
+
+
+def test_analisi_normale_non_toccata(tmp_path, ricette):
+    coda, lavori, a, b = prepara(tmp_path, ricette, "a.pdf", "b.pdf", funzione=dorme_un_poco,
+                                 massimo_secondi=5)
+    try:
+        lavori.accoda(a.id)
+        lavori.accoda(b.id)
+        lavori.attendi(60)
+    finally:
+        lavori.chiudi()
+    assert coda.file(a.id).stato == "pronto" and coda.file(b.id).stato == "pronto"

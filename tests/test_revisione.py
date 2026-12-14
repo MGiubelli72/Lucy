@@ -196,5 +196,5 @@ async def test_prima_parola_ignora_spazi(strumenti):
         await asyncio.sleep(0.3)
         yield "Ciao"
 
-    ev = [e async for e in Lucy(strumenti, FunctionModel(stream_function=stream)).rispondi("ciao")]
+    ev = [e async for e in Lucy(strumenti, FunctionModel(stream_function=stream)).rispondi("dimmi")]
     assert ev[-1].secondi_prima_parola >= 0.25

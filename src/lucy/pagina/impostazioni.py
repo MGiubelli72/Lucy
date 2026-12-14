@@ -30,6 +30,9 @@ class Impostazioni:
     porta: int = 8100
     limite_mb: int = 500
     limite_totale_mb: int = 2000
+    conferma_secondi: int = 30  # ogni quanto Lucy dice «ci sto ancora lavorando»
+    passo_massimo_secondi: int = 180  # silenzio massimo del modello prima di dichiararlo bloccato
+    file_massimo_secondi: int = 600  # tempo massimo per un file (lo usa l'analisi)
     operatori: list[Operatore] = field(default_factory=_operatori_predefiniti)
     nome_soluzione: str = "Graphic AI"
     nome_assistente: str = "Lucy"
@@ -52,6 +55,11 @@ class Impostazioni:
             kw["limite_mb"] = _intero("LUCY_LIMITE_MB", v)
         if v := os.environ.get("LUCY_LIMITE_TOTALE_MB"):
             kw["limite_totale_mb"] = _intero("LUCY_LIMITE_TOTALE_MB", v)
+        for chiave, env in (("conferma_secondi", "LUCY_CONFERMA_SECONDI"),
+                            ("passo_massimo_secondi", "LUCY_PASSO_MASSIMO_SECONDI"),
+                            ("file_massimo_secondi", "LUCY_FILE_MASSIMO_SECONDI")):
+            if v := os.environ.get(env):
+                kw[chiave] = _intero(env, v)
         if v := os.environ.get("LUCY_OPERATORI"):
             kw["operatori"] = _leggi_operatori(Path(v))
         if v := os.environ.get("LUCY_HOST_AMMESSI"):

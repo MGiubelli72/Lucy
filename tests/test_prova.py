@@ -274,7 +274,7 @@ def test_correzione_inventata():
 def _esito(i, **kw):
     base = dict(caso=f"c{i}", turno=1, strumenti_ok=True, vietati_usati=[], numeri_inventati=[],
                 correzioni_inventate=[], mancanti=[], secondi_prima_parola=1.0, risposta="ok",
-                strumenti_usati=[], semplice=True, errore=None)
+                strumenti_usati=[], semplice=True, errore=None, secondi_apertura=0.2)
     base.update(kw)
     return Esito(**base)
 
@@ -296,7 +296,7 @@ def test_report_soglie(tmp_path):
 
 def test_report_tempo_e_inventati():
     r = riepilogo([_esito(0, secondi_prima_parola=7.0), _esito(1, secondi_prima_parola=None, semplice=False)])
-    assert r["mediana_prima_parola_s"] == 7.0 and r["soglie"]["prima_parola"] == "NON SUPERATA"
+    assert r["mediana_prima_parola_s"] == 7.0 and "prima_parola" not in r["soglie"]  # informativa
     r = riepilogo([_esito(0, correzioni_inventate=["x"])])
     assert r["soglie"]["risultati_inventati"] == "NON SUPERATA"
 
@@ -348,7 +348,7 @@ def test_rifacimento_su_risposta_corretta_e_falso_allarme():
 
 async def test_esegui_batteria_riporta_il_guardiano(tmp_path):
     from lucy.prova.formato import Caso
-    casi = [Caso("c", "cartello", "d", [{"operatore": "ciao", "attesi": normalizza_attesi({})}])]
+    casi = [Caso("c", "cartello", "d", [{"operatore": "dimmi", "attesi": normalizza_attesi({})}])]
 
     async def stream(messages, info):
         yield "Ci sono 47 file."
@@ -438,7 +438,7 @@ async def test_modello_non_raggiungibile_ferma_la_batteria(tmp_path):
     from lucy.agente import ConfigModello, modello_openai
     from lucy.prova.esegui import ModelloNonRaggiungibile
 
-    casi = [c for c in carica_casi(CASI, FASCICOLI) if c.id == "saluto"]
+    casi = [c for c in carica_casi(CASI, FASCICOLI) if c.id == "elenco-file"]
     with pytest.raises(ModelloNonRaggiungibile, match="127.0.0.1:9"):
         await esegui_batteria(casi, modello_openai(ConfigModello("http://127.0.0.1:9/v1", "x")), tmp_path)
 
@@ -447,7 +447,7 @@ def test_main_modello_spento(monkeypatch, capsys, tmp_path):
     from lucy.prova.esegui import main
 
     monkeypatch.setenv("LUCY_MODELLO_URL", "http://127.0.0.1:9/v1")
-    assert main(["--solo", "saluto", "--risultati", str(tmp_path)]) == 2
+    assert main(["--solo", "elenco-file", "--risultati", str(tmp_path)]) == 2
     out = capsys.readouterr()
     assert "non raggiungibile" in out.err and "Traceback" not in out.err + out.out
 
@@ -532,3 +532,25 @@ def test_falso_allarme_con_correzioni_vedute_da_analizza():
     ev = [Chiamata("analizza", {}), Risultato("analizza", True, _analizza(["nessuna correzione automatica"])),
           Rifatto(["m"], "Non c'è una correzione automatica."), Testo("ok"), Fine([], 1.0, 2.0)]
     assert valuta(_norm(_turno()), ev, []).falsi_allarmi == 1
+
+
+# --- prima frase visibile (Task 6) -----------------------------------------------------------
+
+def test_valuta_riporta_secondi_apertura():
+    t = _norm(_turno())
+    e = valuta(t, [Testo("ciao"), Fine([], 0.5, 3.25, secondi_apertura=0.12)], [])
+    assert e.secondi_apertura == 0.12
+
+
+def test_report_mediana_apertura(tmp_path):
+    esiti = [_esito(0, secondi_apertura=0.2), _esito(1, secondi_apertura=0.4),
+             _esito(2, secondi_apertura=None), _esito(3, secondi_prima_parola=9.0, secondi_apertura=0.6)]
+    r = riepilogo(esiti)
+    assert r["mediana_apertura_s"] == 0.4 and r["turni_apertura_misurati"] == 3
+    assert r["soglie"]["prima_frase_visibile"] == "SUPERATA" and r["superata"]
+    md = scrivi_report(esiti, "m", tmp_path).read_text()
+    assert "Prima frase visibile nell'harness (mediana)" in md and "non fino al browser" in md and "< 1 s" in md and "prima frase: 0.2 s" in md
+    assert "Prima parola (informativa)" in md
+    lenta = riepilogo([_esito(0, secondi_apertura=1.5)])
+    assert lenta["soglie"]["prima_frase_visibile"] == "NON SUPERATA" and not lenta["superata"]
+    assert riepilogo([_esito(0, secondi_apertura=None)])["soglie"]["prima_frase_visibile"] == "NON MISURATA"

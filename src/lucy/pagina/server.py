@@ -112,7 +112,8 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         shutil.rmtree(arrivi_dir, ignore_errors=True)  # resti di un caricamento interrotto
-        lavori = Lavori(coda, dati, imp.ricette, funzione=funzione_analisi)
+        lavori = Lavori(coda, dati, imp.ricette, funzione=funzione_analisi,
+                        massimo_secondi=imp.file_massimo_secondi)
         app.state.lavori = lavori
         try:
             await run_in_threadpool(lavori.riprendi)
@@ -162,7 +163,8 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
     def configurazione():
         return {"nome_soluzione": imp.nome_soluzione, "nome_assistente": imp.nome_assistente,
                 "operatori": [o.to_dict() for o in imp.operatori], "limite_mb": imp.limite_mb,
-                "limite_totale_mb": imp.limite_totale_mb}
+                "limite_totale_mb": imp.limite_totale_mb,
+                "conferma_secondi": imp.conferma_secondi}
 
     @app.post("/api/operatore")
     async def scegli_operatore(request: Request):
@@ -325,6 +327,13 @@ def crea_app(imp: Impostazioni, *, modello: Model | None = None, funzione_analis
                     compito.cancel()  # browser andato via: si smette di lavorare per nessuno
 
         return EventSourceResponse(flusso(), ping=PING_SECONDI)
+
+    @app.post("/api/chat/ferma")
+    async def ferma_chat(request: Request):
+        op = chi(request)
+        if not conversazioni.ferma(op.id):
+            raise ErroreApi(404, "nessuna risposta in corso")
+        return {"fermato": True}
 
     @app.get("/api/consegne/{consegna_id}/immagini/{nome}")
     def immagine_chat(request: Request, consegna_id: str, nome: str):

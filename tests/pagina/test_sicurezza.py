@@ -19,7 +19,7 @@ async def _finta(messaggi, info):
 
 @pytest.fixture
 def client(tmp_path, ricette):
-    imp = Impostazioni(dati=tmp_path / "dati", ricette=ricette, host_ammessi=["pgx1.local"],
+    imp = Impostazioni(dati=tmp_path / "dati", ricette=ricette, host_ammessi=["pgx1.local", "192.168.1.37:8444"],
                        utenti=crea_utenti(tmp_path / "utenti.json"))
     with TestClient(crea_app(imp, modello=FunctionModel(stream_function=_finta)),
                     base_url="http://127.0.0.1:8100") as c:
@@ -46,7 +46,20 @@ def test_origin_estranea_403(client):
     r = client.post("/api/accesso", json=ACCESSO, headers={"Origin": "http://127.0.0.1:8100"})
     assert r.status_code == 200
     r = client.post("/api/accesso", json=ACCESSO, headers={"Origin": "https://127.0.0.1:8100"})
-    assert r.status_code == 403
+    assert r.status_code == 200
+
+
+def test_host_con_porta_esplicita(client):
+    assert client.get("/api/configurazione", headers={"Host": "192.168.1.37:8444"}).status_code == 200
+    assert client.get("/api/configurazione", headers={"Host": "192.168.1.37:8100"}).status_code == 403
+    assert client.get("/api/configurazione", headers={"Host": "pgx1.local:8100"}).status_code == 200
+
+
+def test_origin_https_ammessa_se_host_ammesso(client):
+    h = {"Host": "192.168.1.37:8444"}
+    assert client.post("/api/accesso", json=ACCESSO, headers={**h, "Origin": "https://192.168.1.37:8444"}).status_code == 200
+    assert client.post("/api/accesso", json=ACCESSO, headers={**h, "Origin": "https://evil.example"}).status_code == 403
+    assert client.post("/api/accesso", json=ACCESSO, headers={**h, "Origin": "ftp://192.168.1.37:8444"}).status_code == 403
 
 
 def test_json_come_testo_403(client):

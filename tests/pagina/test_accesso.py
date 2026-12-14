@@ -143,9 +143,9 @@ def test_password_cambiata_chiude_le_sessioni_precedenti(client, imp):
 
 
 def test_cookie_secure_dietro_https(app):
-    # Senza Origin: con quella https la protezione di oggi risponde 403 (le regole di Origin dietro Caddy sono del Task 3).
     with TestClient(app, base_url="https://127.0.0.1:8100") as c:
-        r = c.post("/api/accesso", json={"nome": "marco", "password": "segreta-1"})
+        r = c.post("/api/accesso", json={"nome": "marco", "password": "segreta-1"},
+                   headers={"Origin": "https://127.0.0.1:8100"})
         assert r.status_code == 200 and "secure" in r.headers["set-cookie"].lower()
 
 

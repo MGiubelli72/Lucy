@@ -1,0 +1,16 @@
+# Pagina operatore di Lucy sulla PGX: parte all'accensione e riparte se si ferma per errore.
+# Installazione (sudo): vedi pgx/README.md. Ascolta solo su 127.0.0.1:8100; dalla rete si passa da Caddy (8444).
+[Unit]
+Description=Lucy, pagina operatore (127.0.0.1:8100)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pgx-utente
+ExecStart=/home/pgx-utente/lucy/pagina.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

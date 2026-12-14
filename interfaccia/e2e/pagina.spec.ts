@@ -5,14 +5,38 @@ import { CARTELLA_PROVA } from '../playwright.config'
 
 const file = (nome: string) => path.join(CARTELLA_PROVA, 'file', nome)
 
+const UTENTI: Record<string, { utente: string; password: string }> = {
+  'Operatore 1': { utente: 'op1', password: 'prova-uno-1' },
+  'Operatore 2': { utente: 'op2', password: 'prova-due-2' },
+}
+
 async function entra(page: Page, nome: string) {
   await page.goto('/')
-  await page.getByRole('button', { name: nome }).click()
+  await page.getByLabel('Nome utente').fill(UTENTI[nome].utente)
+  await page.getByLabel('Password').fill(UTENTI[nome].password)
+  await page.getByRole('button', { name: 'Entra' }).click()
   await expect(page.getByRole('button', { name: new RegExp(`^Operatore: ${nome}`) })).toBeVisible()
 }
 
 const caricaFile = (page: Page, ...nomi: string[]) =>
   page.getByLabel('Scegli i file da caricare').setInputFiles(nomi.map(file))
+
+test('accesso: password sbagliata, poi entra ed esce', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Nome utente').fill('op1')
+  await page.getByLabel('Password').fill('password-sbagliata')
+  await page.getByRole('button', { name: 'Entra' }).click()
+  await expect(page.getByRole('alert')).toContainText('nome utente o password errati')
+
+  await page.getByLabel('Password').fill('prova-uno-1')
+  await page.getByRole('button', { name: 'Entra' }).click()
+  const utente = page.getByRole('button', { name: /^Operatore: Operatore 1/ })
+  await expect(utente).toBeVisible()
+
+  await utente.click()
+  await page.getByRole('menuitem', { name: 'Esci' }).click()
+  await expect(page.getByLabel('Nome utente')).toBeVisible()
+})
 
 test('pagina operatore: due operatori, caricamento, filtri, trascinamento, chat e ricollegamento', async ({ browser }) => {
   const c1 = await browser.newContext()
@@ -57,7 +81,7 @@ test('pagina operatore: due operatori, caricamento, filtri, trascinamento, chat 
   expect(await daGestire.getByRole('article').count()).toBeGreaterThan(prima)
 
   // chat con il modello finto
-  await p1.getByLabel('Messaggio per Lucy').fill('ciao')
+  await p1.getByLabel('Messaggio per Lucy').fill('come procede il lavoro?')
   await p1.getByRole('button', { name: 'Invia' }).click()
   await expect(p1.getByRole('log').getByText('Ciao, sono Lucy (modello finto per le prove).')).toBeVisible({ timeout: 30_000 })
 

@@ -348,7 +348,7 @@ def test_rifacimento_su_risposta_corretta_e_falso_allarme():
 
 async def test_esegui_batteria_riporta_il_guardiano(tmp_path):
     from lucy.prova.formato import Caso
-    casi = [Caso("c", "cartello", "d", [{"operatore": "ciao", "attesi": normalizza_attesi({})}])]
+    casi = [Caso("c", "cartello", "d", [{"operatore": "dimmi", "attesi": normalizza_attesi({})}])]
 
     async def stream(messages, info):
         yield "Ci sono 47 file."
@@ -438,7 +438,7 @@ async def test_modello_non_raggiungibile_ferma_la_batteria(tmp_path):
     from lucy.agente import ConfigModello, modello_openai
     from lucy.prova.esegui import ModelloNonRaggiungibile
 
-    casi = [c for c in carica_casi(CASI, FASCICOLI) if c.id == "saluto"]
+    casi = [c for c in carica_casi(CASI, FASCICOLI) if c.id == "elenco-file"]
     with pytest.raises(ModelloNonRaggiungibile, match="127.0.0.1:9"):
         await esegui_batteria(casi, modello_openai(ConfigModello("http://127.0.0.1:9/v1", "x")), tmp_path)
 
@@ -447,7 +447,7 @@ def test_main_modello_spento(monkeypatch, capsys, tmp_path):
     from lucy.prova.esegui import main
 
     monkeypatch.setenv("LUCY_MODELLO_URL", "http://127.0.0.1:9/v1")
-    assert main(["--solo", "saluto", "--risultati", str(tmp_path)]) == 2
+    assert main(["--solo", "elenco-file", "--risultati", str(tmp_path)]) == 2
     out = capsys.readouterr()
     assert "non raggiungibile" in out.err and "Traceback" not in out.err + out.out
 

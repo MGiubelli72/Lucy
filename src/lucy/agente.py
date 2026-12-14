@@ -31,6 +31,7 @@ from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 
 from lucy.controlli import Rilievo, controlla, fatti
+from lucy.saluti import risposta_al_saluto
 from lucy.stato import BLOCCATA, apertura, messaggio_fermata
 from lucy.strumenti import NOMI_STRUMENTI, Strumenti, StrumentoError
 
@@ -231,6 +232,7 @@ class Lucy:
     def __init__(self, strumenti: Strumenti, modello: Model, operatore: str = "operatore",
                  guardiano: bool = True, passo_massimo_s: float = 180.0, turno_iniziale: int = 0):
         self.strumenti = strumenti
+        self._operatore = operatore
         self.passo_massimo_s = passo_massimo_s  # silenzio massimo del modello senza strumenti in corso
         self._turni = turno_iniziale  # sceglie la frase di apertura (la pagina ne tiene il conto per operatore)
         self.modello = modello
@@ -356,6 +358,13 @@ class Lucy:
         se capita durante il rifacimento resta la prima risposta, da verificare. Non c'è un tetto sulla durata
         del turno."""
         t0 = time.monotonic()
+        if (saluto := risposta_al_saluto(messaggio, self._operatore)) is not None:
+            # Solo un saluto: risponde l'harness, senza apertura e senza modello.
+            yield Testo(saluto)
+            subito = round(time.monotonic() - t0, 3)
+            yield Fine([*(storia or []), ModelRequest(parts=[UserPromptPart(messaggio)]),
+                        ModelResponse(parts=[TextPart(saluto)])], subito, subito, subito)
+            return
         prima: float | None = None
         n, self._turni = self._turni, self._turni + 1
         yield Apertura(apertura(n))

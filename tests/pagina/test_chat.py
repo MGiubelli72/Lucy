@@ -77,7 +77,7 @@ async def test_risposta_in_streaming(coda, imp, op1):
         yield "Ciao "
         yield "Marco"
 
-    ev = await tutti(conversazioni(coda, imp, stream), op1, "ciao")
+    ev = await tutti(conversazioni(coda, imp, stream), op1, "dimmi")
     # il guardiano trattiene il testo e lo manda, approvato, in un solo pezzo
     assert [e for e in ev if e["tipo"] == "testo"] == [{"tipo": "testo", "delta": "Ciao Marco"}]
     assert ev[-1] == {"tipo": "fine"}
@@ -144,7 +144,7 @@ async def test_modello_spento(coda, imp, op1):
         raise ModelAPIError("lm", "connessione rifiutata")
         yield ""
 
-    ev = await tutti(conversazioni(coda, imp, stream), op1, "ciao")
+    ev = await tutti(conversazioni(coda, imp, stream), op1, "dimmi")
     assert ev[-1]["tipo"] == "errore" and ev[-1]["messaggio"].startswith("modello non raggiungibile su")
     assert not conversazioni(coda, imp, stream).occupato(op1.id)
 
@@ -164,7 +164,7 @@ def chiama_poi_dorme(secondi):
 
 async def test_lock_rilasciato_se_il_flusso_si_chiude(coda, imp, op1):
     conv = conversazioni(coda, imp, chiama_poi_dorme(10))
-    gen = conv.rispondi(op1, "ciao")
+    gen = conv.rispondi(op1, "dimmi")
     assert (await anext(gen))["tipo"] == "apertura"
     assert (await anext(gen)) == {"tipo": "strumento", "nome": "elenca_file", "frase": "Guardo i file del fascicolo…"}
     assert conv.occupato(op1.id)
@@ -209,7 +209,7 @@ async def test_registro_non_scrivibile_non_ferma_la_chat(coda, imp, op1):
 
 
 def test_chat_senza_operatore_401(app, client):
-    assert client.post("/api/chat", json={"messaggio": "ciao"}).status_code == 401
+    assert client.post("/api/chat", json={"messaggio": "dimmi"}).status_code == 401
 
 
 def test_chat_messaggio_vuoto_400(client):
@@ -236,7 +236,7 @@ def leggi_chat(client, messaggio):
 
 def test_chat_http_in_streaming(client):
     entra(client, "op1")
-    eventi = leggi_chat(client, "ciao")
+    eventi = leggi_chat(client, "dimmi")
     assert all(e["event"] == "chat" for e in eventi)
     dati = [json.loads(e["data"]) for e in eventi]
     assert dati[-1] == {"tipo": "fine"} and any(d["tipo"] == "testo" for d in dati)
@@ -252,7 +252,7 @@ def test_chat_409_se_occupato(app, client):
         await lock.acquire()
 
     asyncio.run(prendi())  # lock asyncio non legato a un loop finché non è conteso
-    r = client.post("/api/chat", json={"messaggio": "ciao"})
+    r = client.post("/api/chat", json={"messaggio": "dimmi"})
     assert r.status_code == 409 and r.json() == {"errore": "Lucy sta ancora rispondendo"}
 
 
@@ -293,7 +293,7 @@ def test_modello_finto(tmp_path, ricette, monkeypatch):
     a = crea_app(Impostazioni(dati=tmp_path / "d", ricette=ricette))
     with TestClient(a, base_url=BASE) as c:
         entra(c, "op1")
-        dati = [json.loads(e["data"]) for e in leggi_chat(c, "ciao")]
+        dati = [json.loads(e["data"]) for e in leggi_chat(c, "dimmi")]
     assert "".join(d.get("delta", "") for d in dati) == "Ciao, sono Lucy (modello finto per le prove)."
 
 
@@ -305,7 +305,7 @@ async def test_il_modello_vede_il_nome_della_consegna(coda, imp, op1):
         viste.append(info.instructions)
         yield "ok"
 
-    await tutti(conversazioni(coda, imp, stream), op1, "ciao")
+    await tutti(conversazioni(coda, imp, stream), op1, "dimmi")
     assert "Fascicolo aperto: Prova." in viste[0]
 
 
@@ -316,14 +316,14 @@ async def test_il_modello_senza_consegne_vede_un_nome_parlante(coda, imp, op1):
         viste.append(info.instructions)
         yield "ok"
 
-    await tutti(conversazioni(coda, imp, stream), op1, "ciao")
+    await tutti(conversazioni(coda, imp, stream), op1, "dimmi")
     assert "Fascicolo aperto: nessuna consegna ancora." in viste[0]
 
 
 class _Http:
     """Una richiesta POST /api/chat guidata a mano sull'app ASGI, per poter staccare il browser a metà."""
 
-    def __init__(self, app, messaggio="ciao"):
+    def __init__(self, app, messaggio="dimmi"):
         self.app, self.stato, self.pezzi = app, None, []
         self.stacca = asyncio.Event()
         self.corpo = json.dumps({"messaggio": messaggio}).encode()
@@ -394,7 +394,7 @@ async def test_http_dopo_il_distacco_del_browser_si_puo_riscrivere(app):
 
 # --- piano 2, task 3: frasi di stato, Ferma, tempi ---------------------------------------
 
-def dati_chat(client, messaggio="ciao"):
+def dati_chat(client, messaggio="dimmi"):
     return [json.loads(e["data"]) for e in leggi_chat(client, messaggio)]
 
 
@@ -507,7 +507,7 @@ async def test_bloccato_nel_registro(coda, imp, op1):
         await asyncio.sleep(30)
         yield "mai"
 
-    ev = await tutti(conversazioni(coda, imp, muto), op1, "ciao")
+    ev = await tutti(conversazioni(coda, imp, muto), op1, "dimmi")
     assert [e["tipo"] for e in ev] == ["apertura", "bloccato", "testo", "fine"]
     registro = [json.loads(r) for r in (imp.dati / "guardiano.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [r["evento"] for r in registro] == ["bloccato"]

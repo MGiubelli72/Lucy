@@ -68,7 +68,7 @@ async def test_apertura_prima_di_tutto(strumenti):
         yield "Ciao."
 
     lucy = Lucy(strumenti, FunctionModel(stream_function=stream))
-    primo = [e async for e in lucy.rispondi("ciao")]
+    primo = [e async for e in lucy.rispondi("dimmi")]
     assert primo[0] == Apertura("Ok, controllo.")
     assert primo[-1].secondi_apertura is not None and primo[-1].secondi_apertura <= primo[-1].secondi_totali
     secondo = [e async for e in lucy.rispondi("ancora", primo[-1].storia)]
@@ -83,7 +83,7 @@ async def test_apertura_prima_del_modello(strumenti):
         chiamato.append(True)
         yield "Ciao."
 
-    gen = Lucy(strumenti, FunctionModel(stream_function=stream)).rispondi("ciao")
+    gen = Lucy(strumenti, FunctionModel(stream_function=stream)).rispondi("dimmi")
     assert isinstance(await gen.__anext__(), Apertura) and not chiamato
     await gen.aclose()
 
@@ -127,7 +127,7 @@ async def test_strumento_lento_non_e_bloccato(fascicolo, ricette):
 async def test_ferma(strumenti):
     ferma = asyncio.Event()
     storia_ingresso = [e async for e in Lucy(strumenti, FunctionModel(
-        stream_function=lambda m, i: _risponde("Ciao."))).rispondi("ciao")][-1].storia
+        stream_function=lambda m, i: _risponde("Ciao."))).rispondi("dimmi")][-1].storia
     lucy = Lucy(strumenti, modello_che_chiama("elenca_file", {}, _risponde))
     ev = []
     async for e in lucy.rispondi("che file ci sono?", storia_ingresso, ferma=ferma):
@@ -215,7 +215,7 @@ async def test_ferma_dopo_fine_non_cambia_niente(strumenti, guardiano):
     ferma = asyncio.Event()
     lucy = Lucy(strumenti, FunctionModel(stream_function=lambda m, i: _risponde("Ciao.")), guardiano=guardiano)
     ev = []
-    async for e in lucy.rispondi("ciao", ferma=ferma):
+    async for e in lucy.rispondi("dimmi", ferma=ferma):
         ev.append(e)
         if isinstance(e, Fine):
             ferma.set()

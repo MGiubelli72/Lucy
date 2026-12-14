@@ -76,7 +76,7 @@ async def test_risposta_buona_un_solo_testo(strumenti):
         yield "Marco, "
         yield "dimmi pure."
 
-    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), "Marco"), "ciao")
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), "Marco"), "dimmi")
     assert not any(isinstance(e, (Rifatto, DaVerificare)) for e in ev)
     assert _testi(ev) == [Testo("Ciao Marco, dimmi pure.")]
     assert isinstance(ev[-1], Fine) and isinstance(ev[-2], Testo)
@@ -169,7 +169,7 @@ async def test_guardiano_spento(strumenti):
         yield "Ci sono "
         yield "4 file."
 
-    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), guardiano=False), "ciao")
+    ev = await _tutti(Lucy(strumenti, FunctionModel(stream_function=stream), guardiano=False), "dimmi")
     assert not any(isinstance(e, (Rifatto, DaVerificare)) for e in ev)
     assert _testi(ev) == [Testo("Ci sono "), Testo("4 file.")]
     assert isinstance(ev[-1], Fine) and ev[-1].secondi_prima_parola is not None

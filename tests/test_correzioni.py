@@ -168,7 +168,7 @@ def test_la_pagina_passa_la_tabella_caricata_all_avvio(tmp_path, monkeypatch):
     conv.modello = FunctionModel(stream_function=stream)
 
     async def tutto():
-        return [e async for e in conv.rispondi(imp.operatori[0], "ciao")]
+        return [e async for e in conv.rispondi(imp.operatori[0], "dimmi")]
 
     asyncio.run(tutto())
     assert visti == [conv.tabella]
